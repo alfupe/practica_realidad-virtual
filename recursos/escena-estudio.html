@@ -610,17 +610,20 @@
       font-family: Helvetica, Arial, sans-serif;
     }
     
-    /* Barra superior HUD minimalista unificada */
+    /* Barra superior HUD minimalista (solo visible en pantalla completa o modo directo) */
     .hud-topbar {
       position: absolute;
       top: 12px;
       left: 12px;
       right: 12px;
-      z-index: 100;
-      display: flex;
-      justify-content: space-between;
+      z-index: 200;
+      display: none;
+      justify-content: flex-end;
       align-items: center;
       pointer-events: none;
+    }
+    .hud-topbar.is-visible {
+      display: flex;
     }
     .hud-topbar__group {
       display: flex;
@@ -678,17 +681,11 @@
   </style>
 </head>
 <body>
-  <!-- Barra superior HUD minimalista unificada -->
-  <header class="hud-topbar" role="banner">
-    <div class="hud-topbar__group">
-      <span class="hud-badge-title">
-        <span class="hud-badge-title__dot"></span>
-        01 ESTUDIO DE PRODUCCIÓN
-      </span>
-    </div>
+  <!-- Barra superior HUD minimalista (visible solo en pantalla completa o acceso directo) -->
+  <header id="studioHudTopbar" class="hud-topbar" role="banner">
     <div class="hud-topbar__group">
       <button id="btnHudEnter" class="hud-btn" type="button" title="Entrar al Secuenciador 4x4 (Escena 2)">
-        <span>Ir al Secuenciador 4×4</span> &rsaquo;
+        <span>Secuenciador 4×4</span> &rsaquo;
       </button>
     </div>
   </header>
@@ -858,7 +855,7 @@
   </a-scene>
 
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    const initStudioInteractions = () => {
       const sceneEl = document.querySelector('a-scene');
       const raycaster = new THREE.Raycaster();
       const pointer = new THREE.Vector2();
@@ -869,34 +866,53 @@
         isNavigating = true;
         setTimeout(() => { isNavigating = false; }, 500);
 
-        const navEl = document.querySelector('[studio-navigator]');
-        if (navEl && navEl.components && navEl.components['studio-navigator']) {
-          navEl.components['studio-navigator'].navigate();
-        } else {
-          if (window.parent && window.parent !== window) {
-            try {
-              if (typeof window.parent.cambiarEscena === 'function') {
-                window.parent.cambiarEscena(2);
-                return;
-              }
-            } catch (err) {}
+        if (window.parent && window.parent !== window) {
+          let switched = false;
+          try {
+            if (typeof window.parent.cambiarEscena === 'function') {
+              window.parent.cambiarEscena(2);
+              switched = true;
+            }
+          } catch (err) {}
+          if (!switched) {
             try {
               window.parent.postMessage({ action: 'cambiarEscena', escena: 2 }, '*');
             } catch (err) {}
-            return;
           }
-          window.location.href = 'escena-secuenciador.html';
+          return;
         }
+        window.location.href = 'escena-secuenciador.html';
       };
 
       window.triggerNavigationGlobal = triggerNavigation;
 
+      // Mostrar botón HUD solo si la escena está en modo directo o en pantalla completa
+      const studioHudTopbar = document.getElementById('studioHudTopbar');
+      const syncStudioHudVisibility = () => {
+        if (!studioHudTopbar) return;
+        const isStandalone = (window.self === window.top);
+        let isParentFullscreen = false;
+        try {
+          isParentFullscreen = Boolean(window.parent?.document?.fullscreenElement);
+        } catch (err) {}
+        const isFullscreen = Boolean(document.fullscreenElement) || isParentFullscreen;
+        studioHudTopbar.classList.toggle('is-visible', isStandalone || isFullscreen);
+      };
+      syncStudioHudVisibility();
+      document.addEventListener('fullscreenchange', syncStudioHudVisibility);
+      try {
+        window.parent?.document?.addEventListener('fullscreenchange', syncStudioHudVisibility);
+      } catch (err) {}
+
       const btnHudEnter = document.getElementById('btnHudEnter');
       if (btnHudEnter) {
-        btnHudEnter.addEventListener('click', (e) => {
+        const onEnterClick = (e) => {
+          e.preventDefault();
           e.stopPropagation();
           triggerNavigation();
-        });
+        };
+        btnHudEnter.addEventListener('click', onEnterClick);
+        btnHudEnter.addEventListener('touchend', onEnterClick, { passive: false });
       }
 
       // Registro de inicio de interacción de puntero para distinguir clics de arrastres
@@ -1020,11 +1036,13 @@
           }
         }
       }, { passive: true });
+    };
 
-        const hits = raycaster.intersectObjects(interactables, true);
-        document.body.style.cursor = (hits.length > 0) ? 'pointer' : 'default';
-      }, { passive: true });
-    });
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initStudioInteractions);
+    } else {
+      initStudioInteractions();
+    }
   </script>
 </body>
 </html>

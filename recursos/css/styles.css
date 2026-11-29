@@ -814,23 +814,49 @@ kbd, .kbd {
   }
 
   .page__viewer {
-    height: 420px;
+    height: 450px;
   }
 
   .console-bar {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 0.6rem;
+    align-items: stretch;
+    gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
   }
 
   .console-controls {
     width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
     justify-content: space-between;
+  }
+
+  .console-controls .btn-group {
+    flex: 1 1 auto;
+  }
+
+  .console-controls .btn {
+    padding: 0.38rem 0.65rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
   }
 
   .access-box {
     flex-direction: column;
     align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .console-status {
+    font-size: 0.75rem;
+  }
+  .console-status .status-label {
+    display: none;
+  }
+  .page__viewer {
+    height: 440px;
   }
 }
 
