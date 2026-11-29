@@ -860,6 +860,60 @@ kbd, .kbd {
   }
 }
 
+@media (max-height: 520px) and (orientation: landscape) {
+  .page__viewer {
+    height: 76dvh;
+    min-height: 260px;
+  }
+  .console-bar {
+    padding: 0.4rem 0.75rem;
+  }
+}
+
+/* ==========================================================================
+   Visor Expandido (Fallback iOS / Safari sin Fullscreen API en iframe)
+   ========================================================================== */
+body.is-viewer-expanded {
+  overflow: hidden !important;
+}
+
+body.is-viewer-expanded .page__viewer {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  z-index: 9998 !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+}
+
+.btn-exit-expanded {
+  display: none;
+  position: fixed;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10000;
+  padding: 0.48rem 1rem;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  border-radius: 9999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.btn-exit-expanded.is-visible {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 /* ==========================================================================
    Barra de Acciones y Enlaces Diegéticos (WCAG 2.1)
    ========================================================================== */

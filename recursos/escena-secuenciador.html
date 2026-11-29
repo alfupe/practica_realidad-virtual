@@ -889,7 +889,8 @@
         window.location.href = 'escena-estudio.html';
       };
 
-      // Mostrar botón "‹ Estudio" en el HUD solo en pantalla completa o modo directo
+      // Mostrar botón "‹ Estudio" en el HUD solo en pantalla completa, visor expandido (iOS) o modo directo
+      let isParentExpanded = false;
       const syncBackBtnVisibility = () => {
         if (!btnHudBack) return;
         const isStandalone = (window.self === window.top);
@@ -897,11 +898,17 @@
         try {
           isParentFullscreen = Boolean(window.parent?.document?.fullscreenElement);
         } catch (err) {}
-        const isFullscreen = Boolean(document.fullscreenElement) || isParentFullscreen;
+        const isFullscreen = Boolean(document.fullscreenElement) || isParentFullscreen || isParentExpanded;
         btnHudBack.classList.toggle('is-visible', isStandalone || isFullscreen);
       };
       syncBackBtnVisibility();
       document.addEventListener('fullscreenchange', syncBackBtnVisibility);
+      window.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'drumlab:expanded-state') {
+          isParentExpanded = Boolean(event.data.expanded);
+          syncBackBtnVisibility();
+        }
+      });
       try {
         window.parent?.document?.addEventListener('fullscreenchange', syncBackBtnVisibility);
       } catch (err) {}

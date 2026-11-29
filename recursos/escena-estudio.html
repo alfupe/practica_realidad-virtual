@@ -886,8 +886,9 @@
 
       window.triggerNavigationGlobal = triggerNavigation;
 
-      // Mostrar botón HUD solo si la escena está en modo directo o en pantalla completa
+      // Mostrar botón HUD solo si la escena está en modo directo, pantalla completa o visor expandido (iOS)
       const studioHudTopbar = document.getElementById('studioHudTopbar');
+      let isParentExpanded = false;
       const syncStudioHudVisibility = () => {
         if (!studioHudTopbar) return;
         const isStandalone = (window.self === window.top);
@@ -895,11 +896,17 @@
         try {
           isParentFullscreen = Boolean(window.parent?.document?.fullscreenElement);
         } catch (err) {}
-        const isFullscreen = Boolean(document.fullscreenElement) || isParentFullscreen;
+        const isFullscreen = Boolean(document.fullscreenElement) || isParentFullscreen || isParentExpanded;
         studioHudTopbar.classList.toggle('is-visible', isStandalone || isFullscreen);
       };
       syncStudioHudVisibility();
       document.addEventListener('fullscreenchange', syncStudioHudVisibility);
+      window.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'drumlab:expanded-state') {
+          isParentExpanded = Boolean(event.data.expanded);
+          syncStudioHudVisibility();
+        }
+      });
       try {
         window.parent?.document?.addEventListener('fullscreenchange', syncStudioHudVisibility);
       } catch (err) {}

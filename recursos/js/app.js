@@ -137,26 +137,92 @@ class ViewerActionsController {
   }
 
   init() {
+    this.isExpanded = false;
+    this.exitExpandedBtn = null;
+
     if (this.btnFullscreen) {
       this.btnFullscreen.addEventListener('click', () => this.toggleFullscreen());
     }
     if (this.btnReload) {
       this.btnReload.addEventListener('click', () => this.reloadActiveScene());
     }
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && this.isExpanded) {
+        this.setExpandedMode(false);
+      }
+    });
   }
 
   /**
-   * Activa el modo pantalla completa sobre el marco iframe de la escena activa
+   * Activa el modo pantalla completa nativo o, en iOS/móviles sin Fullscreen API,
+   * el modo Visor Expandido (100dvh) para aprovechar toda la pantalla disponible.
    */
   toggleFullscreen() {
     const iframe = this.navigation.getActiveIframe();
     if (!iframe) return;
 
-    if (iframe.requestFullscreen) {
-      iframe.requestFullscreen().catch(() => {});
-    } else if (iframe.webkitRequestFullscreen) {
-      iframe.webkitRequestFullscreen();
+    const canNativeFullscreen = Boolean(
+      document.fullscreenEnabled !== false
+      && (iframe.requestFullscreen || iframe.webkitRequestFullscreen)
+    );
+
+    // En iOS (iPhone) requestFullscreen no existe o falla; usamos Visor Expandido CSS 100dvh
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    if (canNativeFullscreen && !isIOS) {
+      if (iframe.requestFullscreen) {
+        iframe.requestFullscreen().catch(() => this.togglePseudoFullscreen());
+        return;
+      }
+      if (iframe.webkitRequestFullscreen) {
+        try {
+          iframe.webkitRequestFullscreen();
+          return;
+        } catch (err) {}
+      }
     }
+
+    this.togglePseudoFullscreen();
+  }
+
+  togglePseudoFullscreen() {
+    this.setExpandedMode(!this.isExpanded);
+  }
+
+  setExpandedMode(expanded) {
+    this.isExpanded = Boolean(expanded);
+    document.body.classList.toggle('is-viewer-expanded', this.isExpanded);
+
+    if (this.isExpanded && !this.exitExpandedBtn) {
+      this.exitExpandedBtn = document.createElement('button');
+      this.exitExpandedBtn.id = 'btn-exit-expanded';
+      this.exitExpandedBtn.type = 'button';
+      this.exitExpandedBtn.className = 'btn-exit-expanded';
+      this.exitExpandedBtn.setAttribute('aria-label', 'Salir de pantalla expandida');
+      this.exitExpandedBtn.textContent = '✕ Salir';
+      this.exitExpandedBtn.addEventListener('click', () => this.setExpandedMode(false));
+      document.body.appendChild(this.exitExpandedBtn);
+    }
+
+    if (this.exitExpandedBtn) {
+      this.exitExpandedBtn.classList.toggle('is-visible', this.isExpanded);
+    }
+
+    if (this.btnFullscreen) {
+      this.btnFullscreen.setAttribute('aria-pressed', this.isExpanded ? 'true' : 'false');
+    }
+
+    // Notificar a las escenas hijas para que muestren su botón de cambio de escena y redimensionen WebGL
+    ['frame-scene1', 'frame-scene2'].forEach((id) => {
+      const frame = document.getElementById(id);
+      if (!frame || !frame.contentWindow) return;
+      try {
+        frame.contentWindow.postMessage({ type: 'drumlab:expanded-state', expanded: this.isExpanded }, '*');
+        frame.contentWindow.dispatchEvent(new Event('resize'));
+      } catch (err) {}
+    });
   }
 
   /**
