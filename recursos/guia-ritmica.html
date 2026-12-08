@@ -3,25 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark light">
+  <meta name="color-scheme" content="dark">
   <title>Guía Rítmica Didáctica — DrumLab VR (UOC Realidad Virtual)</title>
   <meta name="description" content="Fundamentos del compás 4/4, subdivisión métrica y funciones acústicas de Bombo, Caja, Hi-Hat y Crash en DrumLab VR.">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=4.0">
 </head>
 <body>
   <a href="#contenido-principal" class="skip-link">Saltar al contenido principal</a>
 
   <main class="page" id="contenido-principal">
     <!-- Cabecera -->
-    <header class="page__header">
-      <div class="brand-badge">
-        <span class="brand-badge__dot"></span>
-        <span class="brand-badge__title">DRUMLAB VR</span>
-        <span class="brand-badge__tag">GUÍA DIDÁCTICA</span>
+    <header class="page__header page__header--compact">
+      <div class="header-main">
+        <div class="brand-badge">
+          <span class="brand-badge__dot" aria-hidden="true"></span>
+          <span class="brand-badge__title">DRUMLAB VR</span>
+          <span class="brand-badge__tag">GUÍA DIDÁCTICA</span>
+        </div>
+        <h1 class="page__title">Guía Rítmica: Compás 4/4 y el Kit de 4 Voces</h1>
+        <h2 class="page__subtitle">Fundamentos teóricos, psicoacústica y patrones canónicos en DrumLab VR</h2>
+        <p class="page__author">UOC · Grado en Multimedia · Realidad Virtual · Alex Fuentes</p>
       </div>
-      <h1 class="page__title">Guía Rítmica: Compás 4/4 y el Kit de 4 Voces</h1>
-      <h2 class="page__subtitle">Fundamentos teóricos, psicoacústica y patrones canónicos en DrumLab VR</h2>
-      <p class="page__author">UOC · Grado en Multimedia · Realidad Virtual · Alex Fuentes</p>
     </header>
 
     <!-- Navegación -->
@@ -34,7 +39,7 @@
     <!-- Sección 1: El compás 4/4 -->
     <section class="instructions" aria-labelledby="compas-title">
       <h2 id="compas-title" class="instructions__title">1. El compás cuaternario de 4/4 y las columnas métricas</h2>
-      <p style="margin: 0 0 0.75rem; font-size: 0.95rem; line-height: 1.5;">
+      <p class="section-intro">
         El compás de <strong>4/4</strong> (cuatro negras por compás) es la piedra angular de la música moderna y contemporánea. En DrumLab VR, cada compás se divide en 4 columnas de lectura sucesiva (Tiempos 1 a 4) que poseen una jerarquía perceptiva claramente diferenciada:
       </p>
 
@@ -72,37 +77,49 @@
     <!-- Sección 2: Las 4 Voces del Kit -->
     <section class="matrix-section" aria-labelledby="voces-title">
       <h2 id="voces-title" class="matrix-section__title">2. Las 4 voces de percusión y su función espectral</h2>
-      <p style="margin: 0 0 0.75rem; font-size: 0.95rem; line-height: 1.5;">
+      <p class="section-intro">
         Cada una de las cuatro filas horizontales del secuenciador genera un timbre sonoro optimizado para un rango de frecuencias específico, evitando el enmascaramiento psicoacústico:
       </p>
 
       <ul class="instructions__list">
-        <li class="instructions__item">
-          <strong><span class="voice-dot voice-dot--crash"></span>Fila 0: Plato Crash (Teclas 1, 2, 3, 4)</strong>:
+        <li class="instructions__item instructions__item--stacked">
+          <span class="voice-badge">
+            <span class="voice-dot voice-dot--crash" aria-hidden="true"></span>
+            <strong>Fila 0: Plato Crash (Teclas 1, 2, 3, 4)</strong>
+          </span>
           <span class="instructions__note">
             <strong>Frecuencias:</strong> Altas y armónicos metálicos (&gt;5 kHz).
             <strong>Envolvente:</strong> Ataque súbito (&lt;5 ms) y decaimiento exponencial largo (~800 ms).
             <strong>Función:</strong> Acento dinámico, apertura de frase musical o énfasis en transiciones de compás.
           </span>
         </li>
-        <li class="instructions__item">
-          <strong><span class="voice-dot voice-dot--hihat"></span>Fila 1: Charles / Hi-Hat (Teclas Q, W, E, R)</strong>:
+        <li class="instructions__item instructions__item--stacked">
+          <span class="voice-badge">
+            <span class="voice-dot voice-dot--hihat" aria-hidden="true"></span>
+            <strong>Fila 1: Charles / Hi-Hat (Teclas Q, W, E, R)</strong>
+          </span>
           <span class="instructions__note">
             <strong>Frecuencias:</strong> Altas muy brillantes (~7-12 kHz), síntesis con ruido blanco filtrado pasa-altos.
             <strong>Envolvente:</strong> Ataque instantáneo y caída ultracorta (~60-90 ms).
             <strong>Función:</strong> Pulso conductor continuo (groove) que delimita el tempo exacto de la pieza.
           </span>
         </li>
-        <li class="instructions__item">
-          <strong><span class="voice-dot voice-dot--snare"></span>Fila 2: Caja / Snare (Teclas A, S, D, F)</strong>:
+        <li class="instructions__item instructions__item--stacked">
+          <span class="voice-badge">
+            <span class="voice-dot voice-dot--snare" aria-hidden="true"></span>
+            <strong>Fila 2: Caja / Snare (Teclas A, S, D, F)</strong>
+          </span>
           <span class="instructions__note">
             <strong>Frecuencias:</strong> Medias-agudas con resonancia tonal (~180 Hz) combinada con el bordonero metálico de ruido (~2 kHz).
             <strong>Envolvente:</strong> Ataque seco (&lt;10 ms) y cuerpo de ~180 ms.
             <strong>Función:</strong> Contrapunto al bombo en los tiempos 2 y 4 (el latido de la música pop, rock y electrónica).
           </span>
         </li>
-        <li class="instructions__item">
-          <strong><span class="voice-dot voice-dot--kick"></span>Fila 3: Bombo / Kick (Teclas Z, X, C, V)</strong>:
+        <li class="instructions__item instructions__item--stacked">
+          <span class="voice-badge">
+            <span class="voice-dot voice-dot--kick" aria-hidden="true"></span>
+            <strong>Fila 3: Bombo / Kick (Teclas Z, X, C, V)</strong>
+          </span>
           <span class="instructions__note">
             <strong>Frecuencias:</strong> Subgraves y graves (~45-130 Hz), con modulación de frecuencia rápida (pitch drop).
             <strong>Envolvente:</strong> Punch contundente y cuerpo de ~160 ms con ganancia alta.
@@ -115,65 +132,71 @@
     <!-- Sección 3: Patrones Rítmicos Clásicos en 4/4 -->
     <section class="instructions" aria-labelledby="patrones-title">
       <h2 id="patrones-title" class="instructions__title">3. Ejemplos prácticos para programar en DrumLab VR</h2>
-      <p style="margin: 0 0 0.75rem; font-size: 0.95rem; line-height: 1.5;">
+      <p class="section-intro">
         Para experimentar con la matriz 4&times;4, puedes programar estos tres patrones rítmicos canónicos utilizando el puntero o el teclado isomórfico:
       </p>
 
-      <div class="controls-grid">
-        <div class="control-card">
-          <h3 class="control-card__title">A. Rock / Pop Estándar (120 BPM)</h3>
-          <p class="control-card__text">
+      <ul class="pattern-list">
+        <li class="pattern-row">
+          <div class="pattern-row__meta">
+            <h3 class="pattern-row__title">A. Rock / Pop Estándar</h3>
+            <span class="pattern-row__bpm">120 BPM</span>
+          </div>
+          <p class="pattern-row__detail">
             <strong>Kick:</strong> Tiempos 1 y 3 (<kbd>Z</kbd>, <kbd>C</kbd>)<br>
             <strong>Snare:</strong> Tiempos 2 y 4 (<kbd>S</kbd>, <kbd>F</kbd>)<br>
-            <strong>Hi-Hat:</strong> Los 4 tiempos (<kbd>Q</kbd>, <kbd>W</kbd>, <kbd>E</kbd>, <kbd>R</kbd>)<br>
-            El patrón elemental más extendido del compás 4/4.
+            <strong>Hi-Hat:</strong> Los 4 tiempos (<kbd>Q</kbd>, <kbd>W</kbd>, <kbd>E</kbd>, <kbd>R</kbd>) — El patrón elemental más extendido del compás 4/4.
           </p>
-        </div>
+        </li>
 
-        <div class="control-card">
-          <h3 class="control-card__title">B. Four-on-the-Floor / House (120-140 BPM)</h3>
-          <p class="control-card__text">
+        <li class="pattern-row">
+          <div class="pattern-row__meta">
+            <h3 class="pattern-row__title">B. Four-on-the-Floor / House</h3>
+            <span class="pattern-row__bpm">120–140 BPM</span>
+          </div>
+          <p class="pattern-row__detail">
             <strong>Kick:</strong> Los 4 tiempos (<kbd>Z</kbd>, <kbd>X</kbd>, <kbd>C</kbd>, <kbd>V</kbd>)<br>
             <strong>Snare:</strong> Tiempos 2 y 4 (<kbd>S</kbd>, <kbd>F</kbd>)<br>
-            <strong>Hi-Hat:</strong> Tiempos 2 y 4 (o los 4 para más empuje)<br>
-            <strong>Crash:</strong> Tiempo 1 (<kbd>1</kbd>)
+            <strong>Hi-Hat:</strong> Tiempos 2 y 4 (o los 4 para más empuje) · <strong>Crash:</strong> Tiempo 1 (<kbd>1</kbd>)
           </p>
-        </div>
+        </li>
 
-        <div class="control-card">
-          <h3 class="control-card__title">C. Hip-Hop Boom Bap (90 BPM)</h3>
-          <p class="control-card__text">
+        <li class="pattern-row">
+          <div class="pattern-row__meta">
+            <h3 class="pattern-row__title">C. Hip-Hop Boom Bap</h3>
+            <span class="pattern-row__bpm">90 BPM</span>
+          </div>
+          <p class="pattern-row__detail">
             <strong>Kick:</strong> Tiempo 1 (<kbd>Z</kbd>) y Tiempo 3 (<kbd>C</kbd>)<br>
             <strong>Snare:</strong> Tiempo 2 (<kbd>S</kbd>) y Tiempo 4 (<kbd>F</kbd>)<br>
-            <strong>Hi-Hat:</strong> Tiempos 1, 2, 3, 4 (<kbd>Q</kbd>, <kbd>W</kbd>, <kbd>E</kbd>, <kbd>R</kbd>)<br>
-            Pulsa <kbd>B</kbd> hasta fijar el tempo en 90 BPM para un tempo cadencioso.
+            <strong>Hi-Hat:</strong> Tiempos 1, 2, 3, 4 (<kbd>Q</kbd>, <kbd>W</kbd>, <kbd>E</kbd>, <kbd>R</kbd>) — Pulsa <kbd>B</kbd> hasta fijar el tempo en 90 BPM para un tempo cadencioso.
           </p>
-        </div>
-      </div>
+        </li>
+      </ul>
     </section>
 
     <!-- Sección 4: Navegación Multi-Compás y Modo Libre -->
     <section class="instructions" aria-labelledby="modos-title">
       <h2 id="modos-title" class="instructions__title">4. Navegación de compases por cursores y Modo Libre (Live Perform)</h2>
-      <p style="margin: 0 0 0.75rem; font-size: 0.95rem; line-height: 1.5;">
+      <p class="section-intro">
         DrumLab VR permite extender la composición percusiva hasta <strong>4 compases completos</strong> con alternancia entre programación fija e improvisación en tiempo real:
       </p>
 
       <ul class="instructions__list">
-        <li class="instructions__item">
-          <strong>Navegación de compases en edición (<kbd>&larr;</kbd> / <kbd>&rarr;</kbd>)</strong>:
+        <li class="instructions__item instructions__item--stacked">
+          <strong>Navegación de compases en edición (<kbd>&larr;</kbd> / <kbd>&rarr;</kbd>)</strong>
           <span class="instructions__note">
             Las flechas izquierda y derecha del teclado desplazan de forma cíclica el compás activo en edición (1 &rarr; 2 &rarr; 3 &rarr; 4 &rarr; 1). Los 16 pads físicos de la Maschine MK3 y la pantalla LCD digital Three.js reflejan al instante las notas programadas en dicho compás.
           </span>
         </li>
-        <li class="instructions__item">
-          <strong>Activación del compás en bucle (<kbd>&uarr;</kbd> / <kbd>&darr;</kbd>)</strong>:
+        <li class="instructions__item instructions__item--stacked">
+          <strong>Activación del compás en bucle (<kbd>&uarr;</kbd> / <kbd>&darr;</kbd>)</strong>
           <span class="instructions__note">
             Las flechas arriba y abajo conmutan (toggle) la inclusión del compás que estás editando dentro del bucle de reproducción continua (Loop). Los botones hardware y los indicadores LCD superiores muestran en verde los compases activos en el bucle.
           </span>
         </li>
-        <li class="instructions__item">
-          <strong>Modo Libre (*Live Perform*) vs Modo Secuenciador (<kbd>M</kbd> o botón 3D PAD MODE)</strong>:
+        <li class="instructions__item instructions__item--stacked">
+          <strong>Modo Libre (<em>Live Perform</em>) vs Modo Secuenciador (<kbd>M</kbd> o botón 3D PAD MODE)</strong>
           <span class="instructions__note">
             En <strong>Modo Secuenciador (STEP)</strong>, tocar un pad programa o borra la nota en el tiempo correspondiente. En <strong>Modo Libre (FREE)</strong>, golpear cualquier pad dispara el motor Web Audio API inmediatamente (&lt;15 ms) con su animación física de contracción y flash, <strong>sin alterar ni borrar las notas programadas en la matriz</strong>. Esto permite improvisar rellenos y percusiones solistas encima de un ritmo en bucle.
           </span>

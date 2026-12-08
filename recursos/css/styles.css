@@ -1,51 +1,50 @@
 /* ==========================================================================
    DrumLab VR — Hoja de Estilos de Ingeniería de Audio y Consola de Estudio
-   Diseño profesional, maduro y accesible para estación de trabajo WebXR
-   UOC · Máster/Grado en Multimedia · Realidad Virtual (PR)
+   Estética hardware Native Instruments Maschine MK3 (Zinc/Grafito + Ámbar)
+   UOC · Grado en Multimedia · Realidad Virtual (PR)
    ========================================================================== */
 
 :root {
-  /* Soporte nativo para esquemas oscuros del navegador */
   color-scheme: dark;
 
-  /* Superficies de chasis de estudio y paleta de audio hardware */
-  --color-bg-body: #0b0f17;
-  --color-bg-card: #131924;
-  --color-bg-card-hover: #17202e;
-  --color-bg-elevated: #1a2333;
-  --color-bg-inset: #0e141f;
+  /* Superficies Zinc / Grafito (sin negro puro #000000) */
+  --color-bg-body: #0e0e11;
+  --color-bg-card: #141418;
+  --color-bg-card-hover: #1c1c22;
+  --color-bg-elevated: #1e1e25;
+  --color-bg-inset: #0a0a0d;
 
   /* Bordes de mecanizado de precisión (1px) */
-  --color-border: #232e42;
-  --color-border-subtle: #192231;
-  --color-border-focus: #38bdf8;
+  --color-border: #27272f;
+  --color-border-subtle: #1d1d24;
+  --color-border-strong: #3a3a46;
+
+  /* Acento único hardware Maschine MK3 (Ámbar/Naranja desaturado < 80%) */
+  --color-accent: #e07a22;
+  --color-accent-hover: #eb8c38;
+  --color-accent-soft: rgba(224, 122, 34, 0.14);
+  --color-border-focus: #e07a22;
 
   /* Jerarquía tipográfica accesible (Contraste >= 4.5:1 / 7:1) */
-  --color-text-main: #f1f5f9;
-  --color-text-muted: #94a3b8;
-  --color-text-subtle: #64748b;
-  --color-link: #38bdf8;
-  --color-link-hover: #7dd3fc;
+  --color-text-main: #f4f4f5;
+  --color-text-muted: #a1a1aa;
+  --color-text-subtle: #71717a;
+  --color-link: #f09545;
+  --color-link-hover: #f7b377;
 
-  /* Acento de control y hardware */
-  --color-accent: #0284c7;
-  --color-accent-glow: rgba(56, 189, 248, 0.2);
-  --color-brand-uoc: #000078;
-
-  /* Indicadores de estado de telemetría */
+  /* Indicadores de estado de telemetría (LEDs reales) */
   --color-status-green: #10b981;
-  --color-status-amber: #f59e0b;
-  --color-status-cyan: #06b6d4;
+  --color-status-amber: #e07a22;
 
-  /* Semántica de Voces Tímbricas (consonancia con pads físicos Maschine MK3) */
+  /* Semántica de Voces Tímbricas (consonancia con pads físicos 3D Maschine MK3) */
   --color-voice-crash: #f59e0b; /* Ámbar / Oro */
-  --color-voice-hihat: #22c55e; /* Verde brillante */
+  --color-voice-hihat: #22c55e; /* Verde */
   --color-voice-snare: #38bdf8; /* Azul precisión */
-  --color-voice-kick: #ec4899;  /* Magenta / Punch */
+  --color-voice-kick: #ec4899;  /* Magenta */
 
-  /* Tipografías del sistema y métricas monoespaciadas */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", Menlo, Consolas, Monaco, monospace;
+  /* Tipografías técnicas (Outfit + JetBrains Mono) */
+  --font-sans: "Outfit", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 /* Reset y caja base */
@@ -59,11 +58,11 @@ html {
 
 body {
   margin: 0;
-  padding: 2.25rem 1.25rem 4rem;
+  padding: 2.5rem 1.5rem 4.5rem;
   font-family: var(--font-sans);
   color: var(--color-text-main);
   background-color: var(--color-bg-body);
-  line-height: 1.55;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -71,49 +70,63 @@ body {
 .skip-link {
   position: absolute;
   top: -9999px;
-  left: 1.25rem;
+  left: 1.5rem;
   background: var(--color-accent);
-  color: #ffffff;
-  padding: 0.6rem 1.2rem;
+  color: #141418;
+  padding: 0.6rem 1.15rem;
   border-radius: 4px;
   text-decoration: none;
-  font-weight: 600;
-  font-size: 0.9rem;
+  font-weight: 700;
+  font-size: 0.88rem;
   z-index: 9999;
-  border: 1px solid var(--color-border-focus);
+  border: 1px solid var(--color-accent-hover);
 }
 .skip-link:focus {
   top: 1.25rem;
+  outline: 2px solid var(--color-text-main);
+  outline-offset: 2px;
 }
 
-/* Contenedor principal con ancho equilibrado de estación de trabajo */
+/* Contenedor principal */
 .page {
-  max-width: 1040px;
+  max-width: 1120px;
   margin: 0 auto;
 }
 
 /* ==========================================================================
-   Cabecera de Proyecto: Identidad Hardware & Metadatos Académicos
+   Cabecera Asimétrica: Identidad Hardware & Telemetría Técnica
    ========================================================================== */
 
 .page__header {
-  margin-bottom: 2rem;
-  padding-bottom: 1.5rem;
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 1.5rem 2.5rem;
+  align-items: end;
+  margin-bottom: 1.75rem;
+  padding-bottom: 1.75rem;
   border-bottom: 1px solid var(--color-border);
+}
+
+.page__header--compact {
+  grid-template-columns: 1fr;
+}
+
+.header-main {
+  min-width: 0;
 }
 
 .brand-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
   padding: 0.25rem 0.65rem;
-  background-color: var(--color-bg-elevated);
+  background-color: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: 4px;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
   color: var(--color-text-muted);
 }
 
@@ -122,68 +135,84 @@ body {
   height: 7px;
   border-radius: 50%;
   background-color: var(--color-status-green);
-  box-shadow: 0 0 6px rgba(16, 185, 129, 0.5);
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.55);
 }
 
 .brand-badge__title {
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text-main);
   letter-spacing: 0.06em;
 }
 
 .brand-badge__tag {
   color: var(--color-link);
   border-left: 1px solid var(--color-border);
-  padding-left: 0.5rem;
+  padding-left: 0.55rem;
 }
 
 .page__title {
   margin: 0 0 0.5rem;
-  font-size: 1.85rem;
+  font-size: clamp(1.7rem, 3.1vw, 2.4rem);
   font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  line-height: 1.25;
+  letter-spacing: -0.025em;
+  color: var(--color-text-main);
+  line-height: 1.12;
 }
 
 .page__subtitle {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.65rem;
   font-size: 1.05rem;
   font-weight: 400;
   color: var(--color-text-muted);
+  max-width: 54ch;
+  line-height: 1.45;
 }
 
 .page__author {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.82rem;
   color: var(--color-text-subtle);
   font-family: var(--font-mono);
 }
 
-/* Tira de telemetría de audio y motor WebXR */
+/* Tira de telemetría técnica compacta a la derecha en desktop */
 .telemetry-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-  margin-top: 1.25rem;
-  padding: 0.6rem 0.85rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.45rem;
+  padding: 0.85rem 1rem;
   background-color: var(--color-bg-inset);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--color-text-muted);
 }
 
 .telemetry-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.telemetry-item:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.telemetry-item span {
+  color: var(--color-text-subtle);
+  white-space: nowrap;
 }
 
 .telemetry-item strong {
   color: var(--color-text-main);
   font-weight: 600;
+  text-align: right;
 }
 
 /* ==========================================================================
@@ -192,11 +221,10 @@ body {
 
 .page__nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--color-border-subtle);
+  gap: 0.5rem;
+  margin-bottom: 1.75rem;
 }
 
 .page__nav-link {
@@ -204,10 +232,10 @@ body {
   text-decoration: none;
   font-size: 0.88rem;
   font-weight: 500;
-  padding: 0.4rem 0.75rem;
+  padding: 0.45rem 0.85rem;
   border-radius: 4px;
   border: 1px solid transparent;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
 .page__nav-link:hover {
@@ -216,15 +244,25 @@ body {
   border-color: var(--color-border);
 }
 
+.page__nav-link:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.page__nav-link:active {
+  transform: translateY(1px) scale(0.98);
+}
+
 .page__nav-link--active {
-  color: #ffffff;
+  color: var(--color-text-main);
   background-color: var(--color-bg-elevated);
-  border-color: var(--color-border);
+  border-color: var(--color-border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   font-weight: 600;
 }
 
 /* ==========================================================================
-   Consola de Monitor WebXR: Marco de Estudio & Pantalla de Instrumento
+   Consola de Monitor WebXR: Marco Integrado de Instrumento 3D
    ========================================================================== */
 
 .console-wrapper {
@@ -232,16 +270,16 @@ body {
   border: 1px solid var(--color-border);
   border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-  margin-bottom: 2rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 36px rgba(0, 0, 0, 0.45);
+  margin-bottom: 2.5rem;
 }
 
-/* Barra superior de la consola de visualización */
 .console-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.6rem 0.9rem;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
   background-color: var(--color-bg-inset);
   border-bottom: 1px solid var(--color-border);
   font-size: 0.82rem;
@@ -250,8 +288,7 @@ body {
 .console-bar--bottom {
   border-bottom: 0;
   border-top: 1px solid var(--color-border);
-  padding: 0.65rem 0.9rem;
-  background-color: var(--color-bg-inset);
+  padding: 0.7rem 1rem;
 }
 
 .console-status {
@@ -259,35 +296,40 @@ body {
   align-items: center;
   gap: 0.5rem;
   font-family: var(--font-mono);
+  min-width: 0;
 }
 
 .status-indicator {
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  flex-shrink: 0;
   background-color: var(--color-status-green);
   box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
 }
 
 .console-status__label {
   color: var(--color-text-subtle);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   letter-spacing: 0.05em;
 }
 
 .console-status__scene {
-  color: #38bdf8;
+  color: var(--color-link);
   font-weight: 600;
   letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .console-controls {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  flex-shrink: 0;
 }
 
-/* Conmutador táctil secundario de escenas */
 .scene-selector {
   display: inline-flex;
   background-color: var(--color-bg-card);
@@ -297,7 +339,7 @@ body {
 }
 
 .scene-btn {
-  padding: 4px 10px;
+  padding: 0.3rem 0.7rem;
   font-size: 0.78rem;
   font-family: var(--font-mono);
   font-weight: 500;
@@ -306,7 +348,7 @@ body {
   border-radius: 3px;
   cursor: pointer;
   color: var(--color-text-muted);
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
 }
 
 .scene-btn:hover {
@@ -314,10 +356,19 @@ body {
   background-color: var(--color-bg-elevated);
 }
 
+.scene-btn:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.scene-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
 .scene-btn.active {
   background-color: var(--color-accent);
-  color: #ffffff;
-  font-weight: 600;
+  color: #141418;
+  font-weight: 700;
 }
 
 .console-actions {
@@ -326,21 +377,34 @@ body {
 }
 
 .console-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   background-color: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: 4px;
-  padding: 4px 9px;
+  padding: 0.32rem 0.65rem;
   font-size: 0.78rem;
   font-family: var(--font-sans);
+  font-weight: 500;
   color: var(--color-text-muted);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
 .console-btn:hover {
   background-color: var(--color-bg-elevated);
-  border-color: #334155;
-  color: #ffffff;
+  border-color: var(--color-border-strong);
+  color: var(--color-text-main);
+}
+
+.console-btn:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.console-btn:active {
+  transform: translateY(1px) scale(0.98);
 }
 
 /* Marco visor 3D */
@@ -348,15 +412,13 @@ body {
   position: relative;
   width: 100%;
   height: 560px;
-  background-color: #070a12;
+  background-color: var(--color-bg-inset);
   overflow: hidden;
-  border-radius: 4px;
 }
 
 .scene-container {
   position: absolute;
-  top: 0;
-  left: 0;
+  inset: 0;
   width: 100%;
   height: 100%;
   opacity: 0;
@@ -380,11 +442,11 @@ body {
   border: 0;
 }
 
-/* Barra inferior descriptiva de navegación espacial */
 .console-hint {
   font-size: 0.82rem;
   color: var(--color-text-muted);
-  line-height: 1.45;
+  line-height: 1.5;
+  max-width: 72ch;
 }
 
 .console-hint strong {
@@ -393,10 +455,11 @@ body {
 
 .console-hint em {
   font-style: normal;
-  color: #ffffff;
+  color: var(--color-text-main);
   font-family: var(--font-mono);
+  font-size: 0.76rem;
   background-color: var(--color-bg-elevated);
-  padding: 1px 4px;
+  padding: 1px 5px;
   border-radius: 3px;
   border: 1px solid var(--color-border);
 }
@@ -409,15 +472,83 @@ body {
 }
 
 /* ==========================================================================
-   Módulo de Matriz Rítmica 4x4: Representación Hardware de los 16 Pads
+   Barra de Acciones y Enlaces (dentro de la consola)
+   ========================================================================== */
+
+.console-actions-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--color-bg-card);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.action-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.9rem;
+  background-color: var(--color-bg-inset);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  color: var(--color-text-main);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  font-family: inherit;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.action-pill:hover {
+  background-color: var(--color-bg-elevated);
+  border-color: var(--color-border-strong);
+  color: var(--color-text-main);
+}
+
+.action-pill:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.action-pill:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.action-pill--primary {
+  background-color: var(--color-accent-soft);
+  border-color: rgba(224, 122, 34, 0.55);
+  color: var(--color-link);
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.action-pill--primary:hover {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent-hover);
+  color: #141418;
+}
+
+.action-pill__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* ==========================================================================
+   Módulo de Matriz Rítmica 4x4 (Superficie Hardware Elevada)
    ========================================================================== */
 
 .matrix-section {
   background-color: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: 6px;
-  padding: 1.4rem 1.5rem;
-  margin-bottom: 2rem;
+  padding: 1.5rem;
+  margin-bottom: 2.5rem;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .section-header {
@@ -425,10 +556,10 @@ body {
   justify-content: space-between;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.9rem;
   border-bottom: 1px solid var(--color-border-subtle);
-  padding-bottom: 0.6rem;
+  padding-bottom: 0.65rem;
 }
 
 .matrix-section__title,
@@ -436,16 +567,25 @@ body {
 .credits__title,
 .ai-declaration__title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  color: #ffffff;
+  letter-spacing: -0.015em;
+  color: var(--color-text-main);
 }
 
 .section-tag {
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
   color: var(--color-text-subtle);
+}
+
+.section-intro {
+  margin: 0 0 1.1rem;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+  max-width: 65ch;
 }
 
 .table-wrapper {
@@ -456,6 +596,11 @@ body {
   margin-top: 1rem;
 }
 
+.table-wrapper:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
 .matrix-table {
   width: 100%;
   border-collapse: collapse;
@@ -464,8 +609,8 @@ body {
 }
 
 .matrix-table caption {
-  padding: 0.65rem 1rem;
-  font-size: 0.8rem;
+  padding: 0.7rem 1rem;
+  font-size: 0.78rem;
   font-family: var(--font-mono);
   text-align: left;
   background-color: var(--color-bg-card);
@@ -475,7 +620,7 @@ body {
 
 .matrix-table th,
 .matrix-table td {
-  padding: 0.7rem 0.95rem;
+  padding: 0.75rem 0.95rem;
   border: 1px solid var(--color-border-subtle);
   vertical-align: middle;
 }
@@ -484,7 +629,7 @@ body {
   background-color: var(--color-bg-card);
   font-family: var(--font-mono);
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   color: var(--color-text-muted);
   border-bottom: 1px solid var(--color-border);
 }
@@ -501,7 +646,7 @@ body {
   background-color: var(--color-bg-card);
   font-weight: 600;
   white-space: nowrap;
-  color: #ffffff;
+  color: var(--color-text-main);
 }
 
 .voice-badge {
@@ -515,12 +660,13 @@ body {
   height: 8px;
   border-radius: 50%;
   display: inline-block;
+  flex-shrink: 0;
 }
 
-.voice-dot--crash { background-color: var(--color-voice-crash); box-shadow: 0 0 5px rgba(245, 158, 11, 0.4); }
-.voice-dot--hihat { background-color: var(--color-voice-hihat); box-shadow: 0 0 5px rgba(34, 197, 94, 0.4); }
-.voice-dot--snare { background-color: var(--color-voice-snare); box-shadow: 0 0 5px rgba(56, 189, 248, 0.4); }
-.voice-dot--kick  { background-color: var(--color-voice-kick);  box-shadow: 0 0 5px rgba(236, 72, 153, 0.4); }
+.voice-dot--crash { background-color: var(--color-voice-crash); box-shadow: 0 0 5px rgba(245, 158, 11, 0.45); }
+.voice-dot--hihat { background-color: var(--color-voice-hihat); box-shadow: 0 0 5px rgba(34, 197, 94, 0.45); }
+.voice-dot--snare { background-color: var(--color-voice-snare); box-shadow: 0 0 5px rgba(56, 189, 248, 0.45); }
+.voice-dot--kick  { background-color: var(--color-voice-kick);  box-shadow: 0 0 5px rgba(236, 72, 153, 0.45); }
 
 .matrix-table td {
   background-color: var(--color-bg-inset);
@@ -539,92 +685,99 @@ body {
   display: block;
   color: var(--color-text-subtle);
   font-size: 0.74rem;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .matrix-table tbody tr:hover td {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: rgba(255, 255, 255, 0.025);
 }
 
 /* Teclas <kbd> de hardware físico mecánico */
 kbd, .kbd {
   display: inline-block;
-  padding: 2px 5px;
+  padding: 2px 6px;
   font-family: var(--font-mono);
   font-size: 0.74rem;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--color-text-main);
   background-color: var(--color-bg-elevated);
-  border: 1px solid #334155;
+  border: 1px solid var(--color-border-strong);
   border-radius: 3px;
-  box-shadow: 0 2px 0 #090d14;
+  box-shadow: 0 2px 0 var(--color-bg-inset);
   vertical-align: baseline;
   margin: 0 1px;
 }
 
-/* Rejilla de controles multimodal */
+/* Rejilla de controles multimodal (2 columnas limpias, sin cajas pesadas) */
 .controls-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1rem;
-  margin-top: 1.25rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem 2rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .control-card {
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  padding: 1rem 1.15rem;
-  background-color: var(--color-bg-inset);
-  transition: border-color 0.15s ease;
-}
-
-.control-card:hover {
-  border-color: #334155;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
 .control-card__header {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.5rem;
+  gap: 0.55rem;
+  margin-bottom: 0.4rem;
 }
 
 .control-card__icon {
   font-family: var(--font-mono);
-  font-size: 0.76rem;
+  font-size: 0.72rem;
+  font-weight: 600;
   color: var(--color-link);
-  background: var(--color-bg-elevated);
-  padding: 2px 5px;
+  background: var(--color-bg-inset);
+  padding: 2px 6px;
   border-radius: 3px;
   border: 1px solid var(--color-border);
 }
 
 .control-card__title {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.94rem;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--color-text-main);
 }
 
 .control-card__text {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   color: var(--color-text-muted);
-  line-height: 1.5;
+  line-height: 1.55;
+  max-width: 65ch;
 }
 
 /* ==========================================================================
-   Secciones Técnicas: Checklist, Repositorio, Créditos
+   Secciones Editoriales / Técnicas (Sin Cajas Redundantes, División border-top)
    ========================================================================== */
 
 .instructions,
 .credits,
 .ai-declaration {
-  background-color: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  padding: 1.4rem 1.5rem;
-  margin-bottom: 2rem;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  padding: 1.75rem 0 0;
+  margin-bottom: 2.5rem;
+}
+
+.instructions .section-header,
+.credits .section-header,
+.ai-declaration .section-header {
+  border-bottom: 0;
+  padding-bottom: 0;
+  margin-bottom: 1.15rem;
 }
 
 .instructions__list,
@@ -636,17 +789,22 @@ kbd, .kbd {
 }
 
 .instructions__item {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  line-height: 1.5;
-  font-size: 0.88rem;
+  display: grid;
+  grid-template-columns: 128px 1fr;
+  align-items: start;
+  gap: 0.5rem 1.25rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--color-border-subtle);
+  line-height: 1.55;
+  font-size: 0.9rem;
+}
+
+.instructions__item--stacked {
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
 }
 
 .instructions__item:last-child {
-  border-bottom: 0;
   padding-bottom: 0;
 }
 
@@ -655,29 +813,30 @@ kbd, .kbd {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--color-status-green);
-  background-color: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.3);
-  padding: 2px 6px;
+  background-color: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  padding: 2px 7px;
   border-radius: 3px;
   white-space: nowrap;
-  flex-shrink: 0;
+  justify-self: start;
   margin-top: 2px;
 }
 
 .instructions__content {
-  flex: 1;
+  min-width: 0;
 }
 
 .instructions__content strong {
-  color: #ffffff;
+  color: var(--color-text-main);
 }
 
 .instructions__note {
   display: block;
-  margin-top: 0.25rem;
+  margin-top: 0.3rem;
   color: var(--color-text-muted);
-  font-size: 0.84rem;
-  line-height: 1.45;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  max-width: 65ch;
 }
 
 .instructions__note code {
@@ -685,33 +844,74 @@ kbd, .kbd {
   font-size: 0.78rem;
   color: var(--color-link);
   background-color: var(--color-bg-inset);
-  padding: 1px 4px;
+  padding: 1px 5px;
   border-radius: 3px;
   border: 1px solid var(--color-border);
 }
 
-/* Bloque de Acceso y Código QR Móvil */
-.access-box {
+/* Lista estructurada de patrones rítmicos (Guía Rítmica, sin 3 cards) */
+.pattern-list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pattern-row {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 0.75rem 2rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--color-border-subtle);
+  align-items: start;
+}
+
+.pattern-row__meta {
   display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pattern-row__title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+.pattern-row__bpm {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--color-link);
+}
+
+.pattern-row__detail {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  max-width: 65ch;
+}
+
+/* Bloque de Acceso y Código QR Móvil (Asimétrico) */
+.access-box {
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 1.75rem;
-  background-color: var(--color-bg-inset);
-  border: 1px solid var(--color-border);
-  border-radius: 5px;
-  padding: 1.15rem 1.35rem;
-  margin-top: 1rem;
+  gap: 1.5rem 2.5rem;
+  padding: 1.25rem 0 0;
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .access-box__info p {
   margin: 0 0 0.5rem;
-  font-size: 0.88rem;
-  line-height: 1.5;
+  font-size: 0.9rem;
+  line-height: 1.55;
   color: var(--color-text-muted);
+  max-width: 65ch;
 }
 
 .access-box__info p strong {
-  color: #ffffff;
+  color: var(--color-text-main);
 }
 
 .access-box__info p:last-child {
@@ -719,12 +919,8 @@ kbd, .kbd {
 }
 
 .access-box__hint {
-  font-size: 0.8rem !important;
-  color: var(--color-text-subtle) !important;
-}
-
-.access-box__qr {
-  flex-shrink: 0;
+  font-size: 0.82rem;
+  color: var(--color-text-subtle);
 }
 
 .access-box__qr img {
@@ -737,27 +933,23 @@ kbd, .kbd {
 
 /* Créditos y referencias */
 .credits__item {
-  padding: 0.65rem 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-  font-size: 0.88rem;
-  line-height: 1.5;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--color-border-subtle);
+  font-size: 0.9rem;
+  line-height: 1.55;
   color: var(--color-text-muted);
+  max-width: 72ch;
 }
 
 .credits__item strong {
-  color: #ffffff;
-}
-
-.credits__item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
+  color: var(--color-text-main);
 }
 
 .credits__link {
   color: var(--color-link);
   text-decoration: none;
   border-bottom: 1px solid transparent;
-  transition: border-color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .credits__link:hover {
@@ -765,28 +957,36 @@ kbd, .kbd {
   border-bottom-color: var(--color-link-hover);
 }
 
+.credits__link:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 /* Declaración ética de IA */
 .ai-declaration p {
-  margin: 0 0 0.6rem;
-  line-height: 1.55;
-  font-size: 0.88rem;
+  margin: 0 0 1rem;
+  line-height: 1.6;
+  font-size: 0.92rem;
   color: var(--color-text-muted);
+  max-width: 65ch;
 }
 
 .ai-declaration blockquote {
-  margin: 0.6rem 0 1rem;
-  padding: 0.6rem 0.9rem;
+  margin: 0.6rem 0 0.9rem;
+  padding: 0.65rem 1rem;
   background-color: var(--color-bg-inset);
   border-left: 3px solid var(--color-accent);
   border-radius: 0 4px 4px 0;
   font-style: italic;
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   color: var(--color-text-main);
+  max-width: 65ch;
 }
 
 /* Pie de página de la estación */
 .site-footer {
-  text-align: center;
+  text-align: left;
   margin-top: 3rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--color-border);
@@ -800,51 +1000,74 @@ kbd, .kbd {
   text-decoration: none;
 }
 
+.site-footer a:hover {
+  color: var(--color-link-hover);
+  text-decoration: underline;
+}
+
+.site-footer a:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
 /* ==========================================================================
    Adaptación Responsiva
    ========================================================================== */
 
 @media (max-width: 768px) {
   body {
-    padding: 1.25rem 0.75rem 2.5rem;
+    padding: 1.25rem 1rem 2.75rem;
   }
 
-  .page__title {
-    font-size: 1.45rem;
+  .page__header {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
   }
 
   .page__viewer {
-    height: 450px;
+    height: clamp(360px, 58svh, 480px);
   }
 
   .console-bar {
     flex-direction: column;
     align-items: stretch;
-    gap: 0.5rem;
-    padding: 0.55rem 0.7rem;
+    gap: 0.6rem;
+    padding: 0.65rem 0.75rem;
   }
 
   .console-controls {
     width: 100%;
-    display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
     justify-content: space-between;
   }
 
-  .console-controls .btn-group {
+  .scene-selector {
     flex: 1 1 auto;
   }
 
-  .console-controls .btn {
-    padding: 0.38rem 0.65rem;
+  .scene-btn {
+    flex: 1 1 auto;
+    min-height: 36px;
+    text-align: center;
+  }
+
+  .console-btn {
+    min-height: 36px;
+    padding: 0.4rem 0.7rem;
     font-size: 0.76rem;
     white-space: nowrap;
   }
 
+  .controls-grid,
+  .instructions__item,
+  .pattern-row,
   .access-box {
-    flex-direction: column;
-    align-items: flex-start;
+    grid-template-columns: 1fr;
+  }
+
+  .matrix-section {
+    padding: 1.15rem 1rem;
   }
 }
 
@@ -852,11 +1075,9 @@ kbd, .kbd {
   .console-status {
     font-size: 0.75rem;
   }
-  .console-status .status-label {
+
+  .console-status__label {
     display: none;
-  }
-  .page__viewer {
-    height: 440px;
   }
 }
 
@@ -865,14 +1086,16 @@ kbd, .kbd {
     height: 76dvh;
     min-height: 260px;
   }
+
   .console-bar {
-    padding: 0.4rem 0.75rem;
+    padding: 0.45rem 0.75rem;
   }
 }
 
 /* ==========================================================================
    Visor Expandido (Fallback iOS / Safari sin Fullscreen API en iframe)
    ========================================================================== */
+
 body.is-viewer-expanded {
   overflow: hidden !important;
 }
@@ -895,17 +1118,17 @@ body.is-viewer-expanded .page__viewer {
   left: 50%;
   transform: translateX(-50%);
   z-index: 10000;
-  padding: 0.48rem 1rem;
-  background: rgba(15, 23, 42, 0.92);
-  color: #f8fafc;
-  border: 1px solid rgba(56, 189, 248, 0.55);
+  padding: 0.5rem 1.05rem;
+  background: rgba(20, 20, 24, 0.94);
+  color: var(--color-text-main);
+  border: 1px solid var(--color-accent);
   border-radius: 9999px;
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 24px rgba(0, 0, 0, 0.55);
 }
 
 .btn-exit-expanded.is-visible {
@@ -914,81 +1137,31 @@ body.is-viewer-expanded .page__viewer {
   gap: 0.35rem;
 }
 
-/* ==========================================================================
-   Barra de Acciones y Enlaces Diegéticos (WCAG 2.1)
-   ========================================================================== */
-.console-actions-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.85rem;
-  padding: 0.75rem 1rem;
-  background-color: var(--color-bg-card);
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-}
-
-.action-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.9rem;
-  background-color: var(--color-bg-inset);
-  border: 1px solid var(--color-border);
-  border-radius: 9999px;
-  color: var(--color-text);
-  font-size: 0.82rem;
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  font-family: inherit;
-}
-
-.action-pill:hover,
-.action-pill:focus-visible {
-  background-color: var(--color-surface-hover);
-  border-color: var(--color-primary);
-  color: #ffffff;
-  outline: 2px solid var(--color-primary);
+.btn-exit-expanded:focus-visible {
+  outline: 2px solid var(--color-border-focus);
   outline-offset: 2px;
 }
 
-.action-pill--primary {
-  background-color: rgba(2, 132, 199, 0.18);
-  border-color: rgba(56, 189, 248, 0.5);
-  color: var(--color-primary);
-  font-weight: 600;
-}
-
-.action-pill--primary:hover,
-.action-pill--primary:focus-visible {
-  background-color: var(--color-primary);
-  color: #ffffff;
-}
-
-.action-pill__icon {
-  font-size: 0.9rem;
-  line-height: 1;
+.btn-exit-expanded:active {
+  transform: translateX(-50%) scale(0.98);
 }
 
 /* ==========================================================================
-   Modal Dialog de Vídeo (HTML5 Nativo + Directrices Modernas)
+   Modal Dialog de Vídeo (HTML5 Nativo)
    ========================================================================== */
+
 dialog.video-modal {
   padding: 0;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  border-radius: 12px;
-  background: #090e17;
-  color: #f1f5f9;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 10px;
+  background: var(--color-bg-card);
+  color: var(--color-text-main);
   width: min(860px, 92vw);
   max-height: 90vh;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 35px rgba(56, 189, 248, 0.2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.78);
   overflow: hidden;
 }
 
-/* Contención de scroll en página anfitriona al abrir el modal */
 dialog.video-modal:modal {
   overscroll-behavior: contain;
 }
@@ -996,7 +1169,7 @@ dialog.video-modal:modal {
 dialog.video-modal::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(3, 7, 18, 0.84);
+  background-color: rgba(10, 10, 13, 0.84);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -1011,8 +1184,8 @@ dialog.video-modal::backdrop {
   justify-content: space-between;
   align-items: center;
   padding: 12px 18px;
-  background: #0d1524;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--color-bg-inset);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .video-modal__header-info {
@@ -1024,10 +1197,10 @@ dialog.video-modal::backdrop {
 .video-modal__badge {
   display: inline-block;
   padding: 2px 7px;
-  background: rgba(56, 189, 248, 0.18);
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: var(--color-accent-soft);
+  border: 1px solid rgba(224, 122, 34, 0.45);
   border-radius: 4px;
-  color: #38bdf8;
+  color: var(--color-link);
   font-size: 0.72rem;
   font-weight: 700;
   font-family: var(--font-mono);
@@ -1038,36 +1211,42 @@ dialog.video-modal::backdrop {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--color-text-main);
   letter-spacing: -0.01em;
 }
 
 .video-modal__close {
   background: transparent;
   border: 1px solid transparent;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   font-size: 24px;
   line-height: 1;
   padding: 4px 10px;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
 }
 
-.video-modal__close:hover,
+.video-modal__close:hover {
+  color: var(--color-text-main);
+  background-color: var(--color-bg-elevated);
+  border-color: var(--color-border);
+}
+
 .video-modal__close:focus-visible {
-  color: #ffffff;
-  background-color: rgba(255, 255, 255, 0.12);
-  border-color: rgba(56, 189, 248, 0.4);
-  outline: 2px solid #38bdf8;
-  outline-offset: 1px;
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+.video-modal__close:active {
+  transform: scale(0.96);
 }
 
 .video-modal__player-wrapper {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: #000000;
+  background: var(--color-bg-inset);
 }
 
 .video-modal__iframe {
@@ -1080,24 +1259,30 @@ dialog.video-modal::backdrop {
 
 .video-modal__footer {
   padding: 10px 18px;
-  background: #090e17;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  background: var(--color-bg-inset);
+  border-top: 1px solid var(--color-border-subtle);
 }
 
 .video-modal__caption {
   margin: 0;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 
 .video-modal__caption kbd {
-  display: inline-block;
-  padding: 1px 5px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: #f1f5f9;
+  font-size: 0.74rem;
+}
+
+/* ==========================================================================
+   Accesibilidad: Preferencia de Movimiento Reducido
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

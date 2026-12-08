@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="color-scheme" content="dark light">
+  <meta name="color-scheme" content="dark">
   <title>DrumLab VR — Secuenciador Rítmico Espacial 4/4 (UOC Realidad Virtual)</title>
   <meta name="description" content="Práctica final de Realidad Virtual: DrumLab VR, secuenciador rítmico espacial 4/4 con WebXR y Web Audio API. Grado en Multimedia, UOC.">
-  <link rel="stylesheet" href="recursos/css/styles.css?v=3.6">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="recursos/css/styles.css?v=4.0">
 </head>
 <body>
   <!-- Enlace de accesibilidad para saltar al contenido principal -->
@@ -17,28 +20,30 @@
   <main class="page" id="contenido-principal">
     <!-- Cabecera de Proyecto: Consola de Hardware & Metadatos Académicos -->
     <header class="page__header">
-      <div class="brand-badge">
-        <span class="brand-badge__dot"></span>
-        <span class="brand-badge__title">DRUMLAB VR</span>
-        <span class="brand-badge__tag">PR · REALIDAD VIRTUAL</span>
+      <div class="header-main">
+        <div class="brand-badge">
+          <span class="brand-badge__dot" aria-hidden="true"></span>
+          <span class="brand-badge__title">DRUMLAB VR</span>
+          <span class="brand-badge__tag">PR · REALIDAD VIRTUAL</span>
+        </div>
+        <h1 class="page__title">Secuenciador Rítmico Espacial 4/4</h1>
+        <h2 class="page__subtitle">Estación de producción musical inmersiva con WebXR y Web Audio API</h2>
+        <p class="page__author">UOC · Grado en Multimedia · Semestre 2627/1 · Alex Fuentes</p>
       </div>
-      <h1 class="page__title">Secuenciador Rítmico Espacial 4/4</h1>
-      <h2 class="page__subtitle">Estación de producción musical inmersiva con WebXR y Web Audio API</h2>
-      <p class="page__author">UOC · Grado en Multimedia · Semestre 2627/1 · Alex Fuentes</p>
 
       <!-- Telemetría técnica de la estación -->
       <div class="telemetry-strip" aria-label="Telemetría técnica del sistema">
         <div class="telemetry-item">
-          <span>● AUDIO:</span> <strong>Web Audio API (&lt;15 ms)</strong>
+          <span>AUDIO</span> <strong>Web Audio API (&lt;15 ms)</strong>
         </div>
         <div class="telemetry-item">
-          <span>● ENTORNO:</span> <strong>A-Frame 1.6.0 &amp; Three.js</strong>
+          <span>ENTORNO</span> <strong>A-Frame 1.6.0 &amp; Three.js</strong>
         </div>
         <div class="telemetry-item">
-          <span>● HARDWARE:</span> <strong>Native Instruments Maschine MK3</strong>
+          <span>HARDWARE</span> <strong>Native Instruments Maschine MK3</strong>
         </div>
         <div class="telemetry-item">
-          <span>● CONTROL:</span> <strong>Multimodal (VR / Ratón / Táctil / Teclado)</strong>
+          <span>CONTROL</span> <strong>VR / Ratón / Táctil / Teclado</strong>
         </div>
       </div>
     </header>
@@ -68,8 +73,14 @@
             </button>
           </div>
           <div class="console-actions">
-            <button type="button" class="console-btn" id="btn-fullscreen" title="Ver en pantalla completa">⛶ Pantalla completa</button>
-            <button type="button" class="console-btn" id="btn-reload" title="Reiniciar escena activa">↺ Recargar</button>
+            <button type="button" class="console-btn" id="btn-fullscreen" title="Ver en pantalla completa">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+              <span>Pantalla completa</span>
+            </button>
+            <button type="button" class="console-btn" id="btn-reload" title="Reiniciar escena activa">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              <span>Recargar</span>
+            </button>
           </div>
         </div>
       </div>
@@ -111,15 +122,21 @@
       <!-- Barra de Enlaces de Recursos y Acceso Rápido (WCAG 2.1) -->
       <nav class="console-actions-bar" aria-label="Recursos oficiales y accesos directos">
         <a href="https://www.native-instruments.com/es/products/maschine/production-systems/maschine/" class="action-pill action-pill--external" target="_blank" rel="noopener noreferrer" aria-label="Visitar la web oficial de Native Instruments Maschine MK3 (se abre en pestaña nueva)">
-          <span class="action-pill__icon" aria-hidden="true">↗</span>
+          <span class="action-pill__icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+          </span>
           <span>Web Oficial Maschine</span>
         </a>
         <a href="recursos/guia-ritmica.html" class="action-pill" aria-label="Consultar la guía didáctica sobre métrica 4/4">
-          <span class="action-pill__icon" aria-hidden="true">📖</span>
+          <span class="action-pill__icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          </span>
           <span>Guía Rítmica 4/4</span>
         </a>
         <button type="button" class="action-pill action-pill--primary" id="btn-action-sequencer" aria-label="Ir directamente al Secuenciador 4x4 (Escena 2)">
-          <span class="action-pill__icon" aria-hidden="true">⚡</span>
+          <span class="action-pill__icon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          </span>
           <span>Probar Secuenciador</span>
         </button>
       </nav>
@@ -131,7 +148,7 @@
         <h2 id="matrix-title" class="matrix-section__title">Arquitectura de la Matriz: 4 Voces &times; 4 Tiempos (16 Pads)</h2>
         <span class="section-tag">COMPÁS CUATERNARIO 4/4</span>
       </div>
-      <p style="margin: 0 0 0.75rem; font-size: 0.9rem; line-height: 1.5; color: var(--color-text-muted);">
+      <p class="section-intro">
         Los 16 pads del controlador físico Maschine MK3 representan la <strong>intersección temporal entre las 4 voces del kit (filas) y los 4 tiempos del compás (columnas)</strong>. El motor avanza de izquierda a derecha al tempo programado, disparando los eventos sonoros en estricto tiempo real:
       </p>
 
