@@ -58,6 +58,30 @@ class SceneNavigationController {
     if (this.button2) {
       this.button2.addEventListener('click', () => this.switchScene(SCENE_CONFIG.SEQUENCER));
     }
+
+    // Navegación por teclado WCAG para patrón ARIA tablist (ArrowLeft / ArrowRight / Home / End)
+    const tabs = [this.button1, this.button2].filter(Boolean);
+    tabs.forEach((tab, idx) => {
+      tab.setAttribute('tabindex', idx === 0 ? '0' : '-1');
+      tab.addEventListener('keydown', (event) => {
+        let targetIdx = null;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+          targetIdx = (idx + 1) % tabs.length;
+        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+          targetIdx = (idx - 1 + tabs.length) % tabs.length;
+        } else if (event.key === 'Home') {
+          targetIdx = 0;
+        } else if (event.key === 'End') {
+          targetIdx = tabs.length - 1;
+        }
+        if (targetIdx !== null) {
+          event.preventDefault();
+          const nextTab = tabs[targetIdx];
+          this.switchScene(targetIdx === 0 ? SCENE_CONFIG.STUDIO : SCENE_CONFIG.SEQUENCER);
+          nextTab.focus();
+        }
+      });
+    });
   }
 
   /**
@@ -81,14 +105,16 @@ class SceneNavigationController {
       this.container2.classList.toggle('active', !isStudio);
     }
 
-    // 2. Estados de accesibilidad ARIA y clases activas en los botones de pestaña
+    // 2. Estados de accesibilidad ARIA, roving tabindex y clases activas en los botones de pestaña
     if (this.button1) {
       this.button1.classList.toggle('active', isStudio);
       this.button1.setAttribute('aria-selected', isStudio ? 'true' : 'false');
+      this.button1.setAttribute('tabindex', isStudio ? '0' : '-1');
     }
     if (this.button2) {
       this.button2.classList.toggle('active', !isStudio);
       this.button2.setAttribute('aria-selected', !isStudio ? 'true' : 'false');
+      this.button2.setAttribute('tabindex', !isStudio ? '0' : '-1');
     }
 
     // 3. Etiqueta de telemetría de estado en el HUD
@@ -130,6 +156,7 @@ class SceneNavigationController {
 class ViewerActionsController {
   constructor(navigationController) {
     this.navigation = navigationController;
+    this.viewerEl = document.querySelector('.page__viewer');
     this.btnFullscreen = document.getElementById('btn-fullscreen');
     this.btnReload = document.getElementById('btn-reload');
 
@@ -152,19 +179,55 @@ class ViewerActionsController {
         this.setExpandedMode(false);
       }
     });
+
+    const onNativeFullscreenChange = () => this.syncFullscreenState();
+    document.addEventListener('fullscreenchange', onNativeFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onNativeFullscreenChange);
+  }
+
+  isNativeFullscreen() {
+    return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  syncFullscreenState() {
+    const active = this.isNativeFullscreen() || this.isExpanded;
+    if (this.btnFullscreen) {
+      this.btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+
+    ['frame-scene1', 'frame-scene2'].forEach((id) => {
+      const frame = document.getElementById(id);
+      if (!frame || !frame.contentWindow) return;
+      try {
+        frame.contentWindow.postMessage({ type: 'drumlab:expanded-state', expanded: active }, '*');
+        frame.contentWindow.dispatchEvent(new Event('resize'));
+      } catch (err) {}
+    });
   }
 
   /**
-   * Activa el modo pantalla completa nativo o, en iOS/móviles sin Fullscreen API,
-   * el modo Visor Expandido (100dvh) para aprovechar toda la pantalla disponible.
+   * Activa el modo pantalla completa nativo sobre el contenedor `.page__viewer`
+   * (que aloja ambas escenas 3D, evitando que un iframe individual quede atrapado
+   * en el Top Layer al cambiar de escena) o, en iOS/Safari, el Visor Expandido (100dvh).
    */
   toggleFullscreen() {
-    const iframe = this.navigation.getActiveIframe();
-    if (!iframe) return;
+    if (this.isNativeFullscreen()) {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitExitFullscreen) {
+        try {
+          document.webkitExitFullscreen();
+        } catch (err) {}
+      }
+      return;
+    }
+
+    const targetEl = this.viewerEl || this.navigation.getActiveIframe();
+    if (!targetEl) return;
 
     const canNativeFullscreen = Boolean(
       document.fullscreenEnabled !== false
-      && (iframe.requestFullscreen || iframe.webkitRequestFullscreen)
+      && (targetEl.requestFullscreen || targetEl.webkitRequestFullscreen)
     );
 
     // En iOS (iPhone) requestFullscreen no existe o falla; usamos Visor Expandido CSS 100dvh
@@ -172,13 +235,13 @@ class ViewerActionsController {
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     if (canNativeFullscreen && !isIOS) {
-      if (iframe.requestFullscreen) {
-        iframe.requestFullscreen().catch(() => this.togglePseudoFullscreen());
+      if (targetEl.requestFullscreen) {
+        targetEl.requestFullscreen().catch(() => this.togglePseudoFullscreen());
         return;
       }
-      if (iframe.webkitRequestFullscreen) {
+      if (targetEl.webkitRequestFullscreen) {
         try {
-          iframe.webkitRequestFullscreen();
+          targetEl.webkitRequestFullscreen();
           return;
         } catch (err) {}
       }
@@ -210,19 +273,7 @@ class ViewerActionsController {
       this.exitExpandedBtn.classList.toggle('is-visible', this.isExpanded);
     }
 
-    if (this.btnFullscreen) {
-      this.btnFullscreen.setAttribute('aria-pressed', this.isExpanded ? 'true' : 'false');
-    }
-
-    // Notificar a las escenas hijas para que muestren su botón de cambio de escena y redimensionen WebGL
-    ['frame-scene1', 'frame-scene2'].forEach((id) => {
-      const frame = document.getElementById(id);
-      if (!frame || !frame.contentWindow) return;
-      try {
-        frame.contentWindow.postMessage({ type: 'drumlab:expanded-state', expanded: this.isExpanded }, '*');
-        frame.contentWindow.dispatchEvent(new Event('resize'));
-      } catch (err) {}
-    });
+    this.syncFullscreenState();
   }
 
   /**

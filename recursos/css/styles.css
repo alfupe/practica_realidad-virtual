@@ -28,7 +28,7 @@
   /* Jerarquía tipográfica accesible (Contraste >= 4.5:1 / 7:1) */
   --color-text-main: #f4f4f5;
   --color-text-muted: #a1a1aa;
-  --color-text-subtle: #71717a;
+  --color-text-subtle: #92929c;
   --color-link: #f09545;
   --color-link-hover: #f7b377;
 
@@ -416,6 +416,13 @@ body {
   overflow: hidden;
 }
 
+.page__viewer:fullscreen,
+.page__viewer:-webkit-full-screen {
+  width: 100vw;
+  height: 100vh;
+  background-color: var(--color-bg-inset);
+}
+
 .scene-container {
   position: absolute;
   inset: 0;
@@ -776,7 +783,7 @@ kbd, .kbd {
 .credits .section-header,
 .ai-declaration .section-header {
   border-bottom: 0;
-  padding-bottom: 0;
+  padding-bottom: 0.65rem;
   margin-bottom: 1.15rem;
 }
 
@@ -949,6 +956,7 @@ kbd, .kbd {
   color: var(--color-link);
   text-decoration: none;
   border-bottom: 1px solid transparent;
+  overflow-wrap: anywhere;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -1048,14 +1056,14 @@ kbd, .kbd {
 
   .scene-btn {
     flex: 1 1 auto;
-    min-height: 36px;
+    min-height: 44px;
     text-align: center;
   }
 
   .console-btn {
-    min-height: 36px;
-    padding: 0.4rem 0.7rem;
-    font-size: 0.76rem;
+    min-height: 44px;
+    padding: 0.5rem 0.85rem;
+    font-size: 0.78rem;
     white-space: nowrap;
   }
 
@@ -1216,6 +1224,11 @@ dialog.video-modal::backdrop {
 }
 
 .video-modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
   background: transparent;
   border: 1px solid transparent;
   color: var(--color-text-muted);
@@ -1275,14 +1288,33 @@ dialog.video-modal::backdrop {
 }
 
 /* ==========================================================================
-   Accesibilidad: Preferencia de Movimiento Reducido
+   Accesibilidad: Preferencia de Movimiento Reducido (selectivo, preserva feedback)
    ========================================================================== */
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  html {
+    scroll-behavior: auto;
+  }
+
+  .scene-container {
+    transition: none;
+  }
+
+  .page__nav-link,
+  .scene-btn,
+  .console-btn,
+  .action-pill,
+  .btn-exit-expanded,
+  .video-modal__close {
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .page__nav-link:active,
+  .scene-btn:active,
+  .console-btn:active,
+  .action-pill:active,
+  .btn-exit-expanded:active,
+  .video-modal__close:active {
+    transform: none;
   }
 }
