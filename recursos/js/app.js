@@ -97,6 +97,15 @@ class SceneNavigationController {
     this.activeScene = sceneNumber;
     const isStudio = (sceneNumber === SCENE_CONFIG.STUDIO);
 
+    // 0. Si un iframe interno (p. ej. botón VR de A-Frame) tiene el Top Layer de fullscreen, liberarlo antes de ocultar el contenedor
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl && fsEl.tagName === 'IFRAME') {
+      try {
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch (err) {}
+    }
+
     // 1. Transición suave de contenedores sin reconstrucción del canvas WebGL (cero parpadeo)
     if (this.container1) {
       this.container1.classList.toggle('active', isStudio);
@@ -396,8 +405,9 @@ class UrlHistoryManager {
  * Puente de mensajería (postMessage) para la navegación espacial 3D iniciada desde WebGL
  */
 class SpatialMessagingBridge {
-  constructor(navigationController) {
+  constructor(navigationController, viewerActionsController = null) {
     this.navigation = navigationController;
+    this.viewer = viewerActionsController;
     this.init();
   }
 
@@ -407,6 +417,8 @@ class SpatialMessagingBridge {
       if (event.data.action === 'cambiarEscena') {
         const sceneNum = Number(event.data.escena);
         this.navigation.switchScene(sceneNum, true);
+      } else if (event.data.action === 'toggleFullscreen' && this.viewer) {
+        this.viewer.toggleFullscreen();
       }
     });
   }
@@ -538,7 +550,7 @@ class DrumLabApp {
     this.viewer = new ViewerActionsController(this.navigation);
     this.keyboard = new KeyboardBridgeController(this.navigation);
     this.urlHistory = new UrlHistoryManager(this.navigation);
-    this.messaging = new SpatialMessagingBridge(this.navigation);
+    this.messaging = new SpatialMessagingBridge(this.navigation, this.viewer);
     this.videoModal = new VideoModalController(this.navigation);
 
     // Enlace directo del botón "Probar Secuenciador" en la barra de acciones

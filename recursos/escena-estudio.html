@@ -925,6 +925,22 @@
         window.parent?.document?.addEventListener('fullscreenchange', syncStudioHudVisibility);
       } catch (err) {}
 
+      // En escritorio/móvil sin visor WebXR real, redirigir el botón VR de A-Frame al fullscreen del visor padre
+      let isImmersiveVRSupported = false;
+      if (navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
+        navigator.xr.isSessionSupported('immersive-vr')
+          .then((supported) => { isImmersiveVRSupported = Boolean(supported); })
+          .catch(() => {});
+      }
+      document.addEventListener('click', (e) => {
+        if (window.parent === window || isImmersiveVRSupported) return;
+        const vrBtn = e.target && e.target.closest ? e.target.closest('.a-enter-vr-button, .a-enter-ar-button') : null;
+        if (!vrBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        window.parent.postMessage({ action: 'toggleFullscreen' }, '*');
+      }, true);
+
       const btnHudEnter = document.getElementById('btnHudEnter');
       if (btnHudEnter) {
         const onEnterClick = (e) => {
