@@ -222,6 +222,11 @@ class ViewerActionsController {
       return;
     }
 
+    if (this.isExpanded) {
+      this.setExpandedMode(false);
+      return;
+    }
+
     const targetEl = this.viewerEl || this.navigation.getActiveIframe();
     if (!targetEl) return;
 
@@ -235,13 +240,23 @@ class ViewerActionsController {
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
     if (canNativeFullscreen && !isIOS) {
+      const scheduleFallback = () => {
+        window.setTimeout(() => {
+          if (!this.isNativeFullscreen() && !this.isExpanded) {
+            this.togglePseudoFullscreen();
+          }
+        }, 250);
+      };
+
       if (targetEl.requestFullscreen) {
         targetEl.requestFullscreen().catch(() => this.togglePseudoFullscreen());
+        scheduleFallback();
         return;
       }
       if (targetEl.webkitRequestFullscreen) {
         try {
           targetEl.webkitRequestFullscreen();
+          scheduleFallback();
           return;
         } catch (err) {}
       }
