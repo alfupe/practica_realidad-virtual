@@ -17,7 +17,7 @@ El proyecto se encuentra publicado y operativo en **GitHub Pages** bajo protocol
 </p>
 
 * **Repositorio en GitHub:** [https://github.com/alfupe/practica_realidad-virtual](https://github.com/alfupe/practica_realidad-virtual)
-* **Dossier visual del proyecto (PDF):** [`showcase/DrumLab_VR_Dossier.pdf`](showcase/DrumLab_VR_Dossier.pdf)
+* **Dossier visual del proyecto (PDF):** [`showcase/Práctica_Fuentes_Alejandro.pdf`](showcase/Pr%C3%A1ctica_Fuentes_Alejandro.pdf)
 
 ### Vídeo demostrativo (40 s · 1080p)
 

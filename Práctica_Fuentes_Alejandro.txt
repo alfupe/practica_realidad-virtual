@@ -8,6 +8,9 @@ https://alfupe.github.io/practica_realidad-virtual/
 Repositorio en GitHub:
 https://github.com/alfupe/practica_realidad-virtual
 
+Vídeo demostrativo (YouTube):
+https://youtu.be/zCgvk66-WpA
+
 Descripción:
 Aplicación interactiva de experimentación rítmica y secuenciación espacial en compás de 4/4 
 construida con HTML5, CSS3 (metodología BEM), JavaScript modular, A-Frame (WebXR) y Web Audio API (<15 ms).
