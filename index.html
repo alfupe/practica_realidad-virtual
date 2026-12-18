@@ -375,7 +375,7 @@
         <li class="instructions__item">
           <span class="instructions__badge">HERRAMIENTA</span>
           <div class="instructions__content">
-            <strong>Asistente de Inteligencia Artificial (Antigravity / Gemini)</strong>
+            <strong>Asistente de Inteligencia Artificial (Antigravity / Gemini) y auditoría de diseño (Impeccable)</strong>
           </div>
         </li>
         <li class="instructions__item">
@@ -383,10 +383,12 @@
           <div class="instructions__content">
             <strong>Objetivos técnicos asistidos:</strong>
             <span class="instructions__note">
-              • Localización de muestras de audio de percusión libres de derechos con licencia permisiva (MIT) para complementar la síntesis por Web Audio API.<br>
-              • Revisión de estándares de accesibilidad WCAG 2.1 (tablas con encabezados semánticos, contraste de color e interacción por teclado).<br>
-              • Asistencia en la formulación de ecuaciones de síntesis aditiva y sustractiva procedural en Web Audio API (filtros pasa-altos para hi-hats y modulación de frecuencia para bombos).<br>
-              • Generación automática del código QR vectorial/PNG que vincula directamente al despliegue público en GitHub Pages.
+              • <strong>Activos y propiedad intelectual:</strong> localización de muestras de percusión libres de derechos (licencia MIT), selección del entorno 360° (<em>Neon Photostudio</em>, CC0) y verificación de atribución legal en <code>licencias.html</code>.<br>
+              • <strong>Descomposición 3D y pantallas diegéticas:</strong> asistencia en el algoritmo BFS en Three.js para aislar las submallas del modelo GLTF <em>Maschine MK3</em> (16 pads, botones de transporte, LEDs y compases) y renderizado de interfaces <code>CanvasTexture</code> HiDPI.<br>
+              • <strong>Audio y síntesis procedural:</strong> formulación de síntesis aditiva y sustractiva en Web Audio API (filtros pasa-altos sobre búfer de ruido blanco y modulación de frecuencia) como respaldo de baja latencia (&lt;15 ms).<br>
+              • <strong>Diseño web y accesibilidad (WCAG 2.1 + Impeccable):</strong> revisión de contraste, tablas semánticas, navegación por teclado (<code>tablist</code> y matriz isomórfica) y depuración del comportamiento <em>responsive</em> y pantalla completa (incluyendo visor expandido <code>100dvh</code> en iOS/Safari).<br>
+              • <strong>Refactorización y <em>Clean Code</em>:</strong> modularización de las escenas WebXR (separación de HTML, CSS HUD compartido y utilidades JS), eliminación de código muerto, cierre de fugas de <code>AudioContext</code>/listeners y corrección de aislamiento de teclado entre iframes.<br>
+              • <strong>QA automatizado, documentación y despliegue:</strong> verificación funcional en navegador real (Chrome <em>headless</em> vía CDP con 0 errores 404/consola), generación del código QR, captura de pantallas y diagramas para los Controles 1 y 2, y configuración de GitHub Pages y del script de empaquetado final (&lt;12 MB).
             </span>
           </div>
         </li>
@@ -395,8 +397,10 @@
           <div class="instructions__content">
             <strong>Instrucciones o prompts representativos:</strong>
             <blockquote>«Ayúdame a localizar muestras libres de percusión con licencia compatible (MIT o CC) para integrar en DrumLab VR y documentar su procedencia.»</blockquote>
-            <blockquote>«¿Cómo configurar el raycaster de A-Frame para que funcione de manera idéntica con ratón, pantallas táctiles y mandos de Meta Quest?»</blockquote>
-            <blockquote>«Estructura una tabla accesible para representar la matriz 4x4 de un secuenciador por pasos con teclado isomórfico.»</blockquote>
+            <blockquote>«¿Cómo configurar el raycaster de A-Frame y Three.js para que funcione de manera idéntica con ratón, pantallas táctiles y mandos de Meta Quest?»</blockquote>
+            <blockquote>«Diagnostica por qué en pantalla completa o en Safari iOS se solapan los controles y haz que la transición entre Escena 1 y Escena 2 no libere ni bloquee el <em>Top Layer</em>.»</blockquote>
+            <blockquote>«Audita el código aplicando principios <em>Clean Code</em>: extrae la lógica inline de las escenas HTML a módulos JS/CSS compartidos y elimina duplicación en el secuenciador.»</blockquote>
+            <blockquote>«Ejecuta una prueba automatizada en Chrome <em>headless</em> que valide los 16 pads, el Modo Libre, el modal <code>&lt;dialog&gt;</code> de YouTube y la ausencia de errores 404.»</blockquote>
           </div>
         </li>
         <li class="instructions__item">
@@ -404,7 +408,7 @@
           <div class="instructions__content">
             <strong>Proceso de revisión, reelaboración y edición:</strong>
             <span class="instructions__note">
-              El uso de la IA ha sido estrictamente auxiliar y de consulta técnica. La concepción didáctica musical de DrumLab VR, la arquitectura de dos niveles espaciales, la selección y depuración de los modelos 3D y muestras de audio, la adaptación al diseño visual de ingeniería de audio y la validación en dispositivos reales han sido dirigidos, revisados y validados íntegramente por mí.
+              El uso de la IA ha sido estrictamente auxiliar y de ingeniería asistida. La concepción didáctica musical de DrumLab VR, la arquitectura de dos niveles espaciales, la selección y depuración de los modelos 3D y muestras de audio, la revisión crítica de cada refactorización y la validación manual en dispositivos reales (escritorio y móvil) han sido dirigidos, revisados y aprobados íntegramente por mí.
             </span>
           </div>
         </li>
