@@ -17,6 +17,19 @@ El proyecto se encuentra publicado y operativo en **GitHub Pages** bajo protocol
 </p>
 
 * **Repositorio en GitHub:** [https://github.com/alfupe/practica_realidad-virtual](https://github.com/alfupe/practica_realidad-virtual)
+* **Dossier visual del proyecto (PDF):** [`showcase/DrumLab_VR_Dossier.pdf`](showcase/DrumLab_VR_Dossier.pdf)
+
+### Vídeo demostrativo (40 s · 1080p)
+
+<p align="center">
+  <a href="https://youtu.be/zCgvk66-WpA" title="Ver vídeo demo de DrumLab VR en YouTube">
+    <img src="showcase/video-poster.png" alt="Ver vídeo demostrativo de DrumLab VR en YouTube" width="680">
+  </a>
+</p>
+
+<p align="center">
+  ▶ <a href="https://youtu.be/zCgvk66-WpA"><strong>Ver vídeo demo en YouTube (https://youtu.be/zCgvk66-WpA)</strong></a>
+</p>
 
 ---
 
@@ -155,7 +168,7 @@ Abrir en el navegador: [http://localhost:8080/](http://localhost:8080/)
 
 | Recurso | Archivo / Uso | Autor / Fuente | Licencia | Enlace de referencia |
 | :--- | :--- | :--- | :---: | :--- |
-| **"Maschine Native Instruments"** | `recursos/assets/models/maschine_native_instruments.glb` | **jmccopus** | **CC BY 4.0** | [Sketchfab (skfb.ly/6YTGQ)](https://skfb.ly/oAOvO) |
+| **"Maschine Native Instruments"** | `recursos/assets/models/maschine_native_instruments.glb` | **jmccopus** | **CC BY 4.0** | [Sketchfab (skfb.ly/oAOvO)](https://skfb.ly/oAOvO) |
 | **"Neon Photostudio"** | `recursos/assets/textures/studio_neon_360.jpg` (Entorno 360° Escena 1) | **Sergej Majboroda** | **CC0 1.0** | [Poly Haven](https://polyhaven.com/a/neon_photostudio) |
 | **JavaScript Drum Kit** | `recursos/assets/audio/*.wav` (kick, snare, hihat, crash) | **Arun Michael Dsouza** | **MIT License** | [GitHub Repository](https://github.com/ArunMichaelDsouza/javascript-30-course) |
 | **A-Frame WebXR Framework** | Framework 3D / WebXR v1.6.0 | Supermedium, Diego Marcos, Kevin Ngo | **MIT License** | [GitHub (aframevr/aframe)](https://github.com/aframevr/aframe) |
