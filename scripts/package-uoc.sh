@@ -40,6 +40,10 @@ mkdir -p "${TARGET_DIR}"
 cp "index.html" "${TARGET_DIR}/index.html"
 cp -R "recursos" "${TARGET_DIR}/recursos"
 
+# Excluir artefactos obsoletos no utilizados en la entrega final (modelo Control 1 y copias de docs)
+rm -rf "${TARGET_DIR}/recursos/docs"
+rm -f "${TARGET_DIR}/recursos/assets/models/oversized_drum_pad.glb"
+
 # Limpiar posibles archivos ocultos o temporales del sistema dentro de recursos/
 find "${TARGET_DIR}" \( -name ".DS_Store" -o -name "._*" -o -name "*.swp" -o -name "*.swo" -o -name "*~" \) -delete
 
@@ -60,6 +64,14 @@ fi
 
 if ! echo "${ZIP_LISTING}" | grep -qE "[[:space:]]${FOLDER_NAME}/recursos/"; then
   echo "ERROR: No se encuentra '${FOLDER_NAME}/recursos/' dentro de '${ZIP_NAME}'." >&2
+  exit 1
+fi
+
+# Verificar que en la raíz de Práctica_Fuentes_Alejandro/ solo existan index.html y recursos/
+readonly EXTRA_ROOT_ENTRIES="$(unzip -Z1 "${ZIP_NAME}" | awk -F'/' '$2 != "" && $2 != "index.html" && $2 != "recursos" { print $0 }')"
+if [[ -n "${EXTRA_ROOT_ENTRIES}" ]]; then
+  echo "ERROR: Se han detectado archivos no permitidos en la raíz de '${FOLDER_NAME}/':" >&2
+  echo "${EXTRA_ROOT_ENTRIES}" >&2
   exit 1
 fi
 
