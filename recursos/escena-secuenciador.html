@@ -8,22 +8,22 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="css/scene-hud.css?v=4.1">
+  <link rel="stylesheet" href="css/scene-hud.css?v=4.2">
 
   <!-- Framework WebXR A-Frame 1.6.0 Oficial -->
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
 
   <!-- Módulos de Utilidades, Motor de Audio, Secuenciador y HUD -->
-  <script src="js/scene-shared.js?v=4.1"></script>
-  <script src="js/drum-pad.js?v=4.1"></script>
-  <script src="js/step-sequencer.js?v=4.1"></script>
-  <script src="js/sequencer-scene.js?v=4.1"></script>
+  <script src="js/scene-shared.js?v=4.2"></script>
+  <script src="js/drum-pad.js?v=4.2"></script>
+  <script src="js/step-sequencer.js?v=4.2"></script>
+  <script src="js/sequencer-scene.js?v=4.2"></script>
 </head>
 <body>
   <!-- Barra superior HUD minimalista (despeja el espacio visual del controlador) -->
   <header class="hud-topbar" role="banner">
     <div class="hud-topbar__group">
-      <button id="btnHudBack" class="hud-btn" type="button" title="Volver al Estudio (Escena 1)">
+      <button id="btnHudBack" class="hud-btn hud-btn--fullscreen-only" type="button" title="Volver al Estudio (Escena 1)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
         <span>Estudio</span>
       </button>

@@ -121,6 +121,10 @@
     const btnBackMesh = document.getElementById('btn-back-mesh');
     const btnHudBack = document.getElementById('btnHudBack');
 
+    // En vista normal la barra de index.html ya ofrece "01 Estudio" + la placa 3D en la mesa;
+    // el botón HUD 2D aparece automáticamente en pantalla completa, visor expandido (iOS) o modo directo.
+    Utils.bindFullscreenVisibility(btnHudBack);
+
     const goBackToStudio = (event) => {
       if (event && event.stopPropagation) event.stopPropagation();
       Utils.navigateToScene(1, 'escena-estudio.html', 'back');

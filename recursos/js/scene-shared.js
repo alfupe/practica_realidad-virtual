@@ -250,18 +250,23 @@
     const syncVisibility = () => {
       const isStandalone = (window.self === window.top);
       let isParentFullscreen = false;
+      let isParentBodyExpanded = false;
       try {
-        isParentFullscreen = Boolean(window.parent?.document?.fullscreenElement);
+        const parentDoc = window.parent?.document;
+        isParentFullscreen = Boolean(parentDoc?.fullscreenElement || parentDoc?.webkitFullscreenElement);
+        isParentBodyExpanded = Boolean(parentDoc?.body?.classList?.contains('is-viewer-expanded'));
       } catch (err) {
         // Ignorar si el documento padre es cross-origin
       }
 
-      const isFullscreen = Boolean(document.fullscreenElement) || isParentFullscreen || isParentExpanded;
-      element.classList.toggle('is-visible', isStandalone || isFullscreen);
+      const isSelfFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const shouldShow = isStandalone || isSelfFullscreen || isParentFullscreen || isParentExpanded || isParentBodyExpanded;
+      element.classList.toggle('is-visible', shouldShow);
     };
 
     syncVisibility();
     document.addEventListener('fullscreenchange', syncVisibility);
+    document.addEventListener('webkitfullscreenchange', syncVisibility);
 
     window.addEventListener('message', (event) => {
       if (event.data && event.data.type === 'drumlab:expanded-state') {
@@ -272,6 +277,7 @@
 
     try {
       window.parent?.document?.addEventListener('fullscreenchange', syncVisibility);
+      window.parent?.document?.addEventListener('webkitfullscreenchange', syncVisibility);
     } catch (err) {
       // Ignorar si el documento padre es cross-origin
     }

@@ -98,6 +98,15 @@ body {
   color: #f7b377;
 }
 
+/* Botón HUD visible solo en pantalla completa, visor expandido (iOS) o modo directo */
+.hud-btn--fullscreen-only {
+  display: none;
+}
+
+.hud-btn--fullscreen-only.is-visible {
+  display: inline-flex;
+}
+
 .hud-btn kbd {
   display: inline-block;
   padding: 1px 5px;

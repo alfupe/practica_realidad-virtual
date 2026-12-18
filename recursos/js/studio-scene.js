@@ -387,6 +387,19 @@
       this.hoveredIndex = -1;
       this.lastClickTime = 0;
 
+      const navigateSatellitePage = (relativePage) => {
+        const targetUrl = new URL(relativePage, window.location.href).href;
+        if (window.parent && window.parent !== window) {
+          try {
+            window.parent.location.href = targetUrl;
+            return;
+          } catch (err) {
+            // Fallback a ventana actual si el acceso al padre está restringido
+          }
+        }
+        window.location.href = targetUrl;
+      };
+
       this.buttons = [
         {
           id: 'web',
@@ -406,29 +419,16 @@
           color: '#10b981',
           yMin: 270,
           yMax: 390,
-          action: () => {
-            const guideUrl = new URL('guia-ritmica.html', window.location.href).href;
-            if (window.parent && window.parent !== window) {
-              try {
-                window.parent.location.href = guideUrl;
-                return;
-              } catch (err) {
-                // Fallback a ventana actual si el acceso al padre está restringido
-              }
-            }
-            window.location.href = guideUrl;
-          }
+          action: () => navigateSatellitePage('guia-ritmica.html')
         },
         {
-          id: 'sequencer',
-          title: 'PROBAR SECUENCIADOR',
-          sub: 'Entrar al plano operativo 4x4 ›',
+          id: 'licenses',
+          title: 'LICENCIAS Y ATRIBUCIÓN',
+          sub: 'Propiedad intelectual y activos ›',
           color: '#f59e0b',
           yMin: 410,
           yMax: 530,
-          action: () => {
-            Utils.navigateToScene(2, 'escena-secuenciador.html', 'enter');
-          }
+          action: () => navigateSatellitePage('licencias.html')
         }
       ];
 
