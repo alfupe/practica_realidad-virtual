@@ -1,268 +1,417 @@
 /**
- * DrumLab VR — Secuenciador de Pasos 4/4 y Control de Transporte
- * Proyecto Académico: Realidad Virtual (UOC) - Práctica
+ * DrumLab VR — Secuenciador de Pasos 4/4 y Control de Transporte (step-sequencer.js)
+ *
+ * Asignatura: Realidad Virtual (Semestre 2627/1) — Grado en Multimedia (UOC)
  * Estudiante: Alejandro Fuentes Pérez
- * 
+ *
  * Responsabilidades:
- * - Integración física nativa sobre el modelo 3D GLTF de Native Instruments Maschine MK3 (jmccopus, CC BY 4.0).
- * - Descomposición de la malla de pads (Object_12) en 16 pulsadores interactivos (4 voces x 4 pasos) con PadMeshController.
- * - Descomposición de la botonera táctil (Object_8) en Transporte (Play/Stop, BPM, Clear), LEDs de compás y 8 botones de gestión multi-compás (4 Loop ON/OFF + 4 Edit Bar 1-4).
- * - Pantalla LCD central retroiluminada encajada en el bisel del chasis con BPM, estado, compás y pasos en tiempo real.
- * - Doble Interfaz Física: Entrada isomórfica de teclado (1-4, Q-R, A-F, Z-V) + Espacio + Clic nativo Three.js / WebXR.
- * - Reloj métrico cuaternario de hasta 4 compases con loop dinámico y tempo seleccionable (90 / 120 / 140 BPM).
- * - Cero cajas flotantes o interfaces artificiales: 100% integrado en la anatomía del hardware.
+ * - Descomposición geométrica de las mallas nativas del modelo Maschine MK3 (Object_12 y Object_8).
+ * - Gestión de hasta 4 compases independientes (Loop ON/OFF + Edit Bar 1–4) y Modos STEP / FREE.
+ * - Pantalla LCD central HiDPI renderizada dinámicamente en Three.js CanvasTexture.
+ * - Interacción unificada: teclado isomórfico 4x4, cursores, ratón, táctil y láseres WebXR.
  */
 
-AFRAME.registerComponent('step-sequencer', {
-  schema: {
-    bpm: { type: 'int', default: 120 }
-  },
+'use strict';
 
-  init: function () {
-    this.isSequencerRunning = false;
-    this.currentStep = -1;                     // Paso activo (0, 1, 2, 3)
-    this.timerId = null;
-    this.bpmOptions = [90, 120, 140];
-    this.currentBpmIndex = 1;                  // 120 BPM por defecto
+(() => {
+  const SEQUENCER_CONFIG = Object.freeze({
+    BAR_COUNT: 4,
+    ROW_COUNT: 4,
+    COL_COUNT: 4,
+    BPM_OPTIONS: Object.freeze([90, 120, 140]),
+    BUTTON_DEBOUNCE_MS: 140,
+    ARROW_NAV_DEBOUNCE_MS: 180,
+    POINTER_TO_AFRAME_DEDUP_MS: 450,
+    BUTTON_FLASH_MS: 120
+  });
 
-    // Secuenciador multi-compás (4 compases x 4 voces x 4 pasos)
-    this.patterns = Array.from({ length: 4 }, () =>
-      Array.from({ length: 4 }, () => [false, false, false, false])
-    );
-    this.enabledBars = [true, false, false, false]; // Por defecto, Compás 1 activo en loop
-    this.editBar = 0;                               // Compás visible/editable en los 16 pads (0..3)
-    this.playBar = 0;                               // Compás en reproducción actual (0..3)
-    this.playMode = 'STEP';                         // Modo operativo: 'STEP' (secuenciador) | 'FREE' (live perform)
-    this.lastArrowNavTime = 0;                      // Control de cadencia para navegación por cursores
+  const PLAY_MODE = Object.freeze({
+    STEP: 'STEP',
+    FREE: 'FREE'
+  });
 
-    this.padMatrix = new Map();                // Clave: "row_col", Valor: PadMeshController
-    this.padMeshes = [];                       // Array de Three.js Mesh de los pads para raycasting directo
-    this.hardwareButtonMeshes = [];            // Array de Three.js Mesh de los botones físicos
-    this.tempoLedMeshes = [];                  // Array con los 4 LEDs físicos sobre las columnas (0..3)
-    this.loopBarButtonMeshes = [null, null, null, null]; // Fila superior LCD: activar/desactivar compás en loop
-    this.editBarButtonMeshes = [null, null, null, null]; // Fila inferior LCD: seleccionar compás a editar
-    this.btnPlayMesh = null;
-    this.btnStopMesh = null;
-    this.btnClearMesh = null;
-    this.btnBpmMesh = null;
-    this.btnModeMesh = null;
-    this.screenMesh = null;
-    this.screenCanvas = null;
-    this.screenContext = null;
-    this.screenTexture = null;
-    this.keyMap = new Map();                   // Clave: tecla, Valor: "row_col"
-    this.modelPadsInitialized = false;
+  const MASCHINE_HARDWARE = Object.freeze({
+    VISIBLE_MESHES: new Set(['Object_6', 'Object_8', 'Object_10', 'Object_12', 'Object_14']),
+    CHASSIS_OFFSET: Object.freeze({ x: 0, y: -3.835, z: 0.636 }),
+    MIN_BUTTON_TRIANGLES: 200,
+    LCD_SIZE: Object.freeze({ width: 1.88, height: 0.50 }),
+    LCD_POSITION: Object.freeze({ x: -1.735, y: 3.69, z: -0.540 }),
+    LCD_TILT_DEG: 2.3
+  });
 
-    // Bindings de contexto
-    this.onTick = this.onTick.bind(this);
-    this.onKeyDown = this.onKeyDown.bind(this);
-    this.onPadToggled = this.onPadToggled.bind(this);
-    this.selectEditBar = this.selectEditBar.bind(this);
-    this.toggleLoopBar = this.toggleLoopBar.bind(this);
-    this.togglePlay = this.togglePlay.bind(this);
-    this.startPlayback = this.startPlayback.bind(this);
-    this.stopPlayback = this.stopPlayback.bind(this);
-    this.clearPattern = this.clearPattern.bind(this);
-    this.cycleBpm = this.cycleBpm.bind(this);
-    this.toggleMode = this.toggleMode.bind(this);
-    this.updateModeVisuals = this.updateModeVisuals.bind(this);
-    this.triggerPadInteraction = this.triggerPadInteraction.bind(this);
-    this.initModelPads = this.initModelPads.bind(this);
-    this.setupDirectRaycasting = this.setupDirectRaycasting.bind(this);
-    this.updateScreenDisplay = this.updateScreenDisplay.bind(this);
-    this.updatePlayButtonVisual = this.updatePlayButtonVisual.bind(this);
-    this.updateBarButtonsVisual = this.updateBarButtonsVisual.bind(this);
-    this.updateTempoLeds = this.updateTempoLeds.bind(this);
-    this.updateHudTelemetry = this.updateHudTelemetry.bind(this);
+  const VOICE_ROWS = Object.freeze([
+    { voice: 'crash', color: '#f59e0b' }, // Fila 0: Crash (Ámbar)
+    { voice: 'hihat', color: '#22c55e' }, // Fila 1: Hi-Hat (Verde)
+    { voice: 'snare', color: '#38bdf8' }, // Fila 2: Snare (Azul Cobalto)
+    { voice: 'kick',  color: '#ec4899' }  // Fila 3: Kick (Magenta)
+  ]);
 
-    // Mapeo isomórfico del teclado físico
-    this.buildKeyMapping();
+  const ISOMORPHIC_KEYS = Object.freeze([
+    ['1', '2', '3', '4'], // Fila 0: Crash
+    ['q', 'w', 'e', 'r'], // Fila 1: Hi-Hat
+    ['a', 's', 'd', 'f'], // Fila 2: Snare
+    ['z', 'x', 'c', 'v']  // Fila 3: Kick
+  ]);
 
-    const modelEl = document.getElementById('gltf-controller');
-    if (modelEl) {
-      if (modelEl.getObject3D('mesh')) {
-        this.initModelPads(modelEl);
-      } else {
-        modelEl.addEventListener('model-loaded', () => {
-          this.initModelPads(modelEl);
-        });
+  function getTimestamp() {
+    return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+      ? performance.now()
+      : Date.now();
+  }
+
+  /**
+   * Actualiza de forma segura color, emisivo e intensidad sobre un material estándar Three.js.
+   */
+  function applyMeshAppearance(mesh, { color, emissive, emissiveIntensity }) {
+    if (!mesh || !mesh.material) return;
+    if (color !== undefined) mesh.material.color.set(color);
+    if (emissive !== undefined) mesh.material.emissive.set(emissive);
+    if (emissiveIntensity !== undefined) mesh.material.emissiveIntensity = emissiveIntensity;
+  }
+
+  /**
+   * Divide una BufferGeometry indexada en sus islas de triángulos conexos mediante BFS.
+   * @param {THREE.BufferGeometry} geometry
+   * @param {number} [minTriangles=1]
+   * @returns {number[][]} Lista de componentes (cada uno contiene índices de triángulo)
+   */
+  function extractConnectedTriangleComponents(geometry, minTriangles = 1) {
+    const indexAttr = geometry.index;
+    if (!indexAttr) return [];
+
+    const triangleCount = indexAttr.count / 3;
+    const vertexToTriangles = new Map();
+
+    for (let tri = 0; tri < triangleCount; tri++) {
+      for (let corner = 0; corner < 3; corner++) {
+        const vertexIdx = indexAttr.getX(tri * 3 + corner);
+        let list = vertexToTriangles.get(vertexIdx);
+        if (!list) {
+          list = [];
+          vertexToTriangles.set(vertexIdx, list);
+        }
+        list.push(tri);
       }
     }
 
-    // Escucha de eventos de teclado físico
-    window.addEventListener('keydown', this.onKeyDown);
+    const visited = new Uint8Array(triangleCount);
+    const components = [];
 
-    // Escucha de mensajes externos (p. ej. parada al abrir modal de vídeo en la app anfitriona)
-    window.addEventListener('message', (evt) => {
+    for (let startTri = 0; startTri < triangleCount; startTri++) {
+      if (visited[startTri]) continue;
+
+      const component = [];
+      const stack = [startTri];
+      visited[startTri] = 1;
+
+      while (stack.length > 0) {
+        const currentTri = stack.pop();
+        component.push(currentTri);
+
+        for (let corner = 0; corner < 3; corner++) {
+          const vertexIdx = indexAttr.getX(currentTri * 3 + corner);
+          const neighbors = vertexToTriangles.get(vertexIdx);
+          for (let j = 0; j < neighbors.length; j++) {
+            const neighborTri = neighbors[j];
+            if (!visited[neighborTri]) {
+              visited[neighborTri] = 1;
+              stack.push(neighborTri);
+            }
+          }
+        }
+      }
+
+      if (component.length >= minTriangles) {
+        components.push(component);
+      }
+    }
+
+    return components;
+  }
+
+  /**
+   * Construye una BufferGeometry independiente a partir de una lista de índices de triángulo
+   * y calcula su centroide local (lx, ly, lz).
+   * @param {THREE.BufferGeometry} sourceGeometry
+   * @param {number[]} triangleIndices
+   * @returns {{ geometry: THREE.BufferGeometry, centroid: { x: number, y: number, z: number } }}
+   */
+  function buildSubmeshFromTriangles(sourceGeometry, triangleIndices) {
+    const posAttr = sourceGeometry.attributes.position;
+    const normAttr = sourceGeometry.attributes.normal;
+    const uvAttr = sourceGeometry.attributes.uv;
+    const indexAttr = sourceGeometry.index;
+
+    const oldToNewVertex = new Map();
+    const newPositions = [];
+    const newNormals = [];
+    const newUvs = [];
+    const newIndices = [];
+
+    let sumX = 0;
+    let sumY = 0;
+    let sumZ = 0;
+    let vertexSamples = 0;
+
+    for (let i = 0; i < triangleIndices.length; i++) {
+      const tri = triangleIndices[i];
+      for (let corner = 0; corner < 3; corner++) {
+        const oldIdx = indexAttr.getX(tri * 3 + corner);
+        const vx = posAttr.getX(oldIdx);
+        const vy = posAttr.getY(oldIdx);
+        const vz = posAttr.getZ(oldIdx);
+        sumX += vx;
+        sumY += vy;
+        sumZ += vz;
+        vertexSamples++;
+
+        let newIdx = oldToNewVertex.get(oldIdx);
+        if (newIdx === undefined) {
+          newIdx = newPositions.length / 3;
+          oldToNewVertex.set(oldIdx, newIdx);
+          newPositions.push(vx, vy, vz);
+          if (normAttr) newNormals.push(normAttr.getX(oldIdx), normAttr.getY(oldIdx), normAttr.getZ(oldIdx));
+          if (uvAttr) newUvs.push(uvAttr.getX(oldIdx), uvAttr.getY(oldIdx));
+        }
+        newIndices.push(newIdx);
+      }
+    }
+
+    const subGeom = new THREE.BufferGeometry();
+    subGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPositions, 3));
+    if (normAttr) subGeom.setAttribute('normal', new THREE.Float32BufferAttribute(newNormals, 3));
+    if (uvAttr) subGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUvs, 2));
+    subGeom.setIndex(newIndices);
+    subGeom.computeVertexNormals();
+    subGeom.computeBoundingBox();
+    subGeom.computeBoundingSphere();
+
+    return {
+      geometry: subGeom,
+      centroid: {
+        x: sumX / vertexSamples,
+        y: sumY / vertexSamples,
+        z: sumZ / vertexSamples
+      }
+    };
+  }
+
+  /**
+   * Determina la columna (0..3) de los botones multi-compás a partir de su coordenada Z local.
+   */
+  function resolveBarButtonColumn(lz) {
+    if (lz < -1.25) return 0;
+    if (lz < -0.75) return 1;
+    if (lz < -0.20) return 2;
+    return 3;
+  }
+
+  /**
+   * Clasifica una submalla de Object_8 según las coordenadas exactas del chasis Maschine MK3.
+   */
+  function classifyHardwareButton(lx, lz) {
+    if (lx > 13.0 && lz < -1.4 && lz > -1.7) return { role: 'play', action: 'togglePlay' };
+    if (lx > 13.0 && lz < -0.3 && lz > -0.7) return { role: 'stop', action: 'stop' };
+    if (lx > 13.0 && lz > -0.15 && lz < 0.25) return { role: 'mode', action: 'toggleMode' };
+    if (lx > 10.5 && lx < 11.5 && lz < -1.4 && lz > -1.7) return { role: 'clear', action: 'clear' };
+    if (lx > 10.5 && lx < 11.5 && lz < -0.8 && lz > -1.2) return { role: 'bpm', action: 'bpm' };
+
+    if (lx > -1.8 && lx < -0.5 && lz < 0.3) {
+      const barIndex = resolveBarButtonColumn(lz);
+      return { role: `loop_bar_${barIndex}`, type: 'loopBar', action: 'toggleLoopBar', barIndex };
+    }
+    if (lx > 6.0 && lx < 7.4 && lz < 0.3) {
+      const barIndex = resolveBarButtonColumn(lz);
+      return { role: `edit_bar_${barIndex}`, type: 'editBar', action: 'selectEditBar', barIndex };
+    }
+
+    if (lx < -10.5) {
+      if (lz > 1.3 && lz < 1.7) return { role: 'led_0', type: 'led', ledIndex: 0 };
+      if (lz > 2.0 && lz < 2.4) return { role: 'led_1', type: 'led', ledIndex: 1 };
+      if (lz > 2.7 && lz < 3.1) return { role: 'led_2', type: 'led', ledIndex: 2 };
+      if (lz > 3.3 && lz < 3.8) return { role: 'led_3', type: 'led', ledIndex: 3 };
+    }
+
+    return { role: 'generic' };
+  }
+
+  /**
+   * Devuelve el estilo inicial de material para cada rol de botón físico.
+   */
+  function getInitialButtonAppearance(descriptor, playMode) {
+    switch (descriptor.role) {
+      case 'play':
+        return { color: '#059669', emissive: '#10b981', emissiveIntensity: 0.4 };
+      case 'stop':
+        return { color: '#334155', emissive: '#000000', emissiveIntensity: 0 };
+      case 'mode': {
+        const isFree = (playMode === PLAY_MODE.FREE);
+        return {
+          color: isFree ? '#f59e0b' : '#334155',
+          emissive: isFree ? '#d97706' : '#000000',
+          emissiveIntensity: isFree ? 0.8 : 0
+        };
+      }
+      case 'clear':
+        return { color: '#b91c1c', emissive: '#ef4444', emissiveIntensity: 0.4 };
+      case 'bpm':
+        return { color: '#0284c7', emissive: '#38bdf8', emissiveIntensity: 0.4 };
+      default:
+        return {
+          color: descriptor.type === 'led' ? '#334155' : '#2c333f',
+          emissive: '#000000',
+          emissiveIntensity: 0
+        };
+    }
+  }
+
+  /* ==========================================================================
+     COMPONENTE A-FRAME: step-sequencer
+     ========================================================================== */
+  AFRAME.registerComponent('step-sequencer', {
+    schema: {
+      bpm: { type: 'int', default: 120 }
+    },
+
+    init: function () {
+      const { BAR_COUNT, ROW_COUNT, COL_COUNT, BPM_OPTIONS } = SEQUENCER_CONFIG;
+
+      this.isSequencerRunning = false;
+      this.currentStep = -1;
+      this.timerId = null;
+      this.bpmOptions = BPM_OPTIONS;
+      const initialBpmIdx = this.bpmOptions.indexOf(this.data.bpm);
+      this.currentBpmIndex = initialBpmIdx >= 0 ? initialBpmIdx : 1;
+      this.data.bpm = this.bpmOptions[this.currentBpmIndex];
+
+      // Matriz multi-compás: 4 compases × 4 voces × 4 tiempos
+      this.patterns = Array.from({ length: BAR_COUNT }, () =>
+        Array.from({ length: ROW_COUNT }, () => Array(COL_COUNT).fill(false))
+      );
+      this.enabledBars = [true, false, false, false];
+      this.editBar = 0;
+      this.playBar = 0;
+      this.playMode = PLAY_MODE.STEP;
+      this.lastArrowNavTime = 0;
+      this.lastBtnTime = 0;
+
+      // Referencias de hardware 3D y pantalla LCD
+      this.padMatrix = new Map();
+      this.padMeshes = [];
+      this.hardwareButtonMeshes = [];
+      this.tempoLedMeshes = [null, null, null, null];
+      this.loopBarButtonMeshes = [null, null, null, null];
+      this.editBarButtonMeshes = [null, null, null, null];
+      this.btnPlayMesh = null;
+      this.btnStopMesh = null;
+      this.btnClearMesh = null;
+      this.btnBpmMesh = null;
+      this.btnModeMesh = null;
+      this.screenMesh = null;
+      this.screenCanvas = null;
+      this.screenContext = null;
+      this.screenTexture = null;
+      this.keyMap = new Map();
+      this.modelPadsInitialized = false;
+      this.cleanupCallbacks = [];
+
+      // Bindings públicos
+      this.onTick = this.onTick.bind(this);
+      this.onKeyDown = this.onKeyDown.bind(this);
+      this.onWindowMessage = this.onWindowMessage.bind(this);
+      this.onPadToggled = this.onPadToggled.bind(this);
+      this.selectEditBar = this.selectEditBar.bind(this);
+      this.toggleLoopBar = this.toggleLoopBar.bind(this);
+      this.togglePlay = this.togglePlay.bind(this);
+      this.startPlayback = this.startPlayback.bind(this);
+      this.stopPlayback = this.stopPlayback.bind(this);
+      this.clearPattern = this.clearPattern.bind(this);
+      this.cycleBpm = this.cycleBpm.bind(this);
+      this.toggleMode = this.toggleMode.bind(this);
+      this.triggerPadInteraction = this.triggerPadInteraction.bind(this);
+
+      this.buildKeyMapping();
+
+      const modelEl = document.getElementById('gltf-controller');
+      if (modelEl) {
+        if (modelEl.getObject3D('mesh')) {
+          this.initModelPads(modelEl);
+        } else {
+          const onModelLoaded = () => this.initModelPads(modelEl);
+          modelEl.addEventListener('model-loaded', onModelLoaded);
+          this.cleanupCallbacks.push(() => modelEl.removeEventListener('model-loaded', onModelLoaded));
+        }
+      }
+
+      window.addEventListener('keydown', this.onKeyDown);
+      window.addEventListener('message', this.onWindowMessage);
+    },
+
+    onWindowMessage: function (evt) {
       if (evt.data && evt.data.action === 'stopPlayback') {
         this.stopPlayback();
       }
-    });
-  },
+    },
 
-  /**
-   * Mapeo isomórfico directo del teclado QWERTY a la matriz de 4x4:
-   * Fila 0 (Crash): 1 - 2 - 3 - 4
-   * Fila 1 (Hi-Hat): Q - W - E - R
-   * Fila 2 (Snare): A - S - D - F
-   * Fila 3 (Kick): Z - X - C - V
-   */
-  buildKeyMapping: function () {
-    // Fila 0 (Crash): 1, 2, 3, 4
-    this.keyMap.set('1', '0_0');
-    this.keyMap.set('2', '0_1');
-    this.keyMap.set('3', '0_2');
-    this.keyMap.set('4', '0_3');
+    /**
+     * Construye el mapa isomórfico QWERTY 4x4 (1-4, Q-R, A-F, Z-V).
+     */
+    buildKeyMapping: function () {
+      ISOMORPHIC_KEYS.forEach((rowKeys, rowIdx) => {
+        rowKeys.forEach((key, colIdx) => {
+          this.keyMap.set(key, `${rowIdx}_${colIdx}`);
+        });
+      });
+    },
 
-    // Fila 1 (Hi-Hat): Q, W, E, R
-    this.keyMap.set('q', '1_0');
-    this.keyMap.set('w', '1_1');
-    this.keyMap.set('e', '1_2');
-    this.keyMap.set('r', '1_3');
+    /**
+     * Orquesta la inicialización del modelo GLTF Maschine MK3:
+     * filtrado de mallas, descomposición de pads/botones, LCD central y raycasting.
+     */
+    initModelPads: function (modelEl) {
+      if (this.modelPadsInitialized) return;
+      const rootMesh = modelEl.getObject3D('mesh');
+      if (!rootMesh) return;
 
-    // Fila 2 (Snare): A, S, D, F
-    this.keyMap.set('a', '2_0');
-    this.keyMap.set('s', '2_1');
-    this.keyMap.set('d', '2_2');
-    this.keyMap.set('f', '2_3');
-
-    // Fila 3 (Kick): Z, X, C, V
-    this.keyMap.set('z', '3_0');
-    this.keyMap.set('x', '3_1');
-    this.keyMap.set('c', '3_2');
-    this.keyMap.set('v', '3_3');
-  },
-
-  /**
-   * Descompone e inicializa el modelo 3D GLTF de la Maschine MK3:
-   * 1. Oculta el modelo de referencia blanco duplicado (mallas no-oficiales).
-   * 2. Centra el chasis de la Maschine en el origen local (0, -3.835, 0.636).
-   * 3. Descompone Object_12 en 16 pads independientes asignando PadMeshController.
-   * 4. Descompone Object_8 extrayendo los botones táctiles de Play, Clear, BPM y los 4 LEDs.
-   * 5. Activa la pantalla LCD interactiva en Object_10.
-   */
-  initModelPads: function (modelEl) {
-    if (this.modelPadsInitialized) return;
-    const rootMesh = modelEl.getObject3D('mesh');
-    if (!rootMesh) return;
-
-    // 1. Ocultar mallas duplicadas/blancas de referencia (mantener solo el controlador real)
-    const realMeshes = new Set(['Object_6', 'Object_8', 'Object_10', 'Object_12', 'Object_14']);
-    rootMesh.traverse((child) => {
-      if (child.isMesh && !realMeshes.has(child.name)) {
-        child.visible = false;
-      }
-    });
-
-    // 2. Centrar el chasis de la Maschine MK3
-    rootMesh.position.set(0, -3.835, 0.636);
-
-    // Configuración tímbrica por fila (0..3 de atrás hacia adelante en la superficie)
-    const voiceConfigs = [
-      { voice: 'crash', color: '#f59e0b' },  // Fila 0: Crash (Ámbar)
-      { voice: 'hihat', color: '#22c55e' },  // Fila 1: Hi-Hat (Verde brillante)
-      { voice: 'snare', color: '#38bdf8' },  // Fila 2: Snare (Azul Cobalto)
-      { voice: 'kick',  color: '#ec4899' }   // Fila 3: Kick (Magenta/Rosa)
-    ];
-
-    // 3. Descomposición de Object_12 (Los 16 Pads Nativos)
-    const padContainer = rootMesh.getObjectByName('Object_12');
-    if (padContainer) {
-      padContainer.visible = false; // Ocultamos la malla combinada
-
-      const geom = padContainer.geometry;
-      const posAttr = geom.attributes.position;
-      const normAttr = geom.attributes.normal;
-      const uvAttr = geom.attributes.uv;
-      const indexAttr = geom.index;
-
-      const numTris = indexAttr.count / 3;
-      const vertToTri = new Map();
-      for (let i = 0; i < numTris; i++) {
-        for (let k = 0; k < 3; k++) {
-          const v = indexAttr.getX(i * 3 + k);
-          if (!vertToTri.has(v)) vertToTri.set(v, []);
-          vertToTri.get(v).push(i);
+      // 1. Mantener solo las mallas del hardware real y centrar chasis
+      rootMesh.traverse((child) => {
+        if (child.isMesh && !MASCHINE_HARDWARE.VISIBLE_MESHES.has(child.name)) {
+          child.visible = false;
         }
-      }
+      });
+      const { x, y, z } = MASCHINE_HARDWARE.CHASSIS_OFFSET;
+      rootMesh.position.set(x, y, z);
 
-      const visited = new Uint8Array(numTris);
-      const components = [];
-      for (let i = 0; i < numTris; i++) {
-        if (visited[i]) continue;
-        const comp = [];
-        const queue = [i];
-        visited[i] = 1;
-        while (queue.length > 0) {
-          const curr = queue.pop();
-          comp.append ? comp.push(curr) : comp.push(curr);
-          for (let k = 0; k < 3; k++) {
-            const v = indexAttr.getX(curr * 3 + k);
-            const nbs = vertToTri.get(v);
-            for (let j = 0; j < nbs.length; j++) {
-              const nb = nbs[j];
-              if (!visited[nb]) {
-                visited[nb] = 1;
-                queue.push(nb);
-              }
-            }
-          }
-        }
-        components.push(comp);
-      }
+      // 2. Descomposición de submallas e inicialización de LCD
+      this.extractHardwarePads(rootMesh, modelEl);
+      this.extractHardwareButtons(rootMesh, modelEl);
+      this.initCentralLcdDisplay(rootMesh);
 
+      this.updateScreenDisplay();
+      this.updateHudTelemetry();
+      this.setupDirectRaycasting(modelEl);
+
+      this.modelPadsInitialized = true;
+    },
+
+    /**
+     * Extrae los 16 pads físicos de Object_12 y asigna un PadMeshController a cada uno.
+     */
+    extractHardwarePads: function (rootMesh, modelEl) {
+      const padContainer = rootMesh.getObjectByName('Object_12');
+      if (!padContainer) return;
+
+      padContainer.visible = false;
+      const components = extractConnectedTriangleComponents(padContainer.geometry, 1);
       this.padMeshes = [];
 
-      components.forEach((comp) => {
-        let sx = 0, sy = 0, sz = 0, count = 0;
-        comp.forEach((t) => {
-          for (let k = 0; k < 3; k++) {
-            const v = indexAttr.getX(t * 3 + k);
-            sx += posAttr.getX(v);
-            sy += posAttr.getY(v);
-            sz += posAttr.getZ(v);
-            count++;
-          }
-        });
-        const lx = sx / count;
-        const lz = sz / count;
+      components.forEach((triangles) => {
+        const { geometry, centroid } = buildSubmeshFromTriangles(padContainer.geometry, triangles);
+        const row = centroid.x < -6 ? 0 : (centroid.x < 0 ? 1 : (centroid.x < 6 ? 2 : 3));
+        const col = centroid.z < -0.6 ? 0 : (centroid.z < 0 ? 1 : (centroid.z < 0.6 ? 2 : 3));
+        const voiceCfg = VOICE_ROWS[row];
 
-        // Mapeo exacto por coordenadas locales de la matriz 4x4
-        const r = lx < -6 ? 0 : (lx < 0 ? 1 : (lx < 6 ? 2 : 3));
-        const c = lz < -0.6 ? 0 : (lz < 0 ? 1 : (lz < 0.6 ? 2 : 3));
-        const voiceCfg = voiceConfigs[r];
-
-        // Construcción de la submalla individual del pad
-        const subGeom = new THREE.BufferGeometry();
-        const oldToNew = new Map();
-        const newPos = [];
-        const newNorm = [];
-        const newUv = [];
-        const newIdx = [];
-
-        comp.forEach((t) => {
-          for (let k = 0; k < 3; k++) {
-            const oldI = indexAttr.getX(t * 3 + k);
-            if (!oldToNew.has(oldI)) {
-              const newI = newPos.length / 3;
-              oldToNew.set(oldI, newI);
-              newPos.push(posAttr.getX(oldI), posAttr.getY(oldI), posAttr.getZ(oldI));
-              if (normAttr) newNorm.push(normAttr.getX(oldI), normAttr.getY(oldI), normAttr.getZ(oldI));
-              if (uvAttr) newUv.push(uvAttr.getX(oldI), uvAttr.getY(oldI));
-            }
-            newIdx.push(oldToNew.get(oldI));
-          }
-        });
-
-        subGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPos, 3));
-        if (normAttr) subGeom.setAttribute('normal', new THREE.Float32BufferAttribute(newNorm, 3));
-        if (uvAttr) subGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUv, 2));
-        subGeom.setIndex(newIdx);
-        subGeom.computeVertexNormals();
-        subGeom.computeBoundingBox();
-        subGeom.computeBoundingSphere();
-
-        const mat = new THREE.MeshStandardMaterial({
+        const material = new THREE.MeshStandardMaterial({
           color: '#334155',
           emissive: '#000000',
           emissiveIntensity: 0,
@@ -271,14 +420,14 @@ AFRAME.registerComponent('step-sequencer', {
           side: THREE.DoubleSide
         });
 
-        const padMesh = new THREE.Mesh(subGeom, mat);
-        padMesh.name = `real_pad_${r}_${c}`;
+        const padMesh = new THREE.Mesh(geometry, material);
+        padMesh.name = `real_pad_${row}_${col}`;
         padMesh.el = modelEl;
         padContainer.parent.add(padMesh);
 
         const padController = new window.PadMeshController({
-          row: r,
-          col: c,
+          row,
+          col,
           voice: voiceCfg.voice,
           activeColor: voiceCfg.color,
           defaultColor: '#334155',
@@ -287,1034 +436,703 @@ AFRAME.registerComponent('step-sequencer', {
           onToggle: this.onPadToggled
         });
 
-        padMesh.userData = {
-          isPad: true,
-          row: r,
-          col: c,
-          pad: padController
-        };
-
-        this.padMatrix.set(`${r}_${c}`, padController);
+        padMesh.userData = { isPad: true, row, col, pad: padController };
+        this.padMatrix.set(`${row}_${col}`, padController);
         this.padMeshes.push(padMesh);
       });
 
-      // Eliminamos la malla combinada del grafo para que no interfiera ni bloquee los raycasts
+      // Retirar la malla combinada original para no interferir en el raycasting
       padContainer.raycast = () => {};
-      if (padContainer.parent) {
-        padContainer.parent.remove(padContainer);
-      }
-    }
+      padContainer.parent?.remove(padContainer);
+    },
 
-    // 4. Descomposición de Object_8 (Botonera Hardware, Transporte y LEDs de Paso)
-    const btnMesh = rootMesh.getObjectByName('Object_8');
-    if (btnMesh) {
-      btnMesh.visible = false; // Ocultamos la malla combinada para evitar solapamientos
+    /**
+     * Extrae los botones físicos de transporte, compases y LEDs de paso desde Object_8.
+     */
+    extractHardwareButtons: function (rootMesh, modelEl) {
+      const btnContainer = rootMesh.getObjectByName('Object_8');
+      if (!btnContainer) return;
 
-      const geom = btnMesh.geometry;
-      const posAttr = geom.attributes.position;
-      const normAttr = geom.attributes.normal;
-      const uvAttr = geom.attributes.uv;
-      const indexAttr = geom.index;
-
-      const numTris = indexAttr.count / 3;
-      const vertToTri = new Map();
-      for (let i = 0; i < numTris; i++) {
-        for (let k = 0; k < 3; k++) {
-          const v = indexAttr.getX(i * 3 + k);
-          if (!vertToTri.has(v)) vertToTri.set(v, []);
-          vertToTri.get(v).push(i);
-        }
-      }
-
-      const visited = new Uint8Array(numTris);
-      const btnComponents = [];
-      for (let i = 0; i < numTris; i++) {
-        if (visited[i]) continue;
-        const comp = [];
-        const queue = [i];
-        visited[i] = 1;
-        while (queue.length > 0) {
-          const curr = queue.pop();
-          comp.push(curr);
-          for (let k = 0; k < 3; k++) {
-            const v = indexAttr.getX(curr * 3 + k);
-            const nbs = vertToTri.get(v);
-            for (let j = 0; j < nbs.length; j++) {
-              const nb = nbs[j];
-              if (!visited[nb]) {
-                visited[nb] = 1;
-                queue.push(nb);
-              }
-            }
-          }
-        }
-        if (comp.length >= 200) {
-          btnComponents.push(comp);
-        }
-      }
+      btnContainer.visible = false;
+      const components = extractConnectedTriangleComponents(
+        btnContainer.geometry,
+        MASCHINE_HARDWARE.MIN_BUTTON_TRIANGLES
+      );
 
       this.hardwareButtonMeshes = [];
       this.tempoLedMeshes = [null, null, null, null];
       this.loopBarButtonMeshes = [null, null, null, null];
       this.editBarButtonMeshes = [null, null, null, null];
 
-      const mapButtonCol = (lzVal) => {
-        if (lzVal < -1.25) return 0;
-        if (lzVal < -0.75) return 1;
-        if (lzVal < -0.20) return 2;
-        return 3;
-      };
+      components.forEach((triangles, idx) => {
+        const { geometry, centroid } = buildSubmeshFromTriangles(btnContainer.geometry, triangles);
+        const descriptor = classifyHardwareButton(centroid.x, centroid.z);
+        const appearance = getInitialButtonAppearance(descriptor, this.playMode);
 
-      btnComponents.forEach((comp, bIdx) => {
-        let sx = 0, sy = 0, sz = 0, count = 0;
-        comp.forEach((t) => {
-          for (let k = 0; k < 3; k++) {
-            const v = indexAttr.getX(t * 3 + k);
-            sx += posAttr.getX(v);
-            sy += posAttr.getY(v);
-            sz += posAttr.getZ(v);
-            count++;
-          }
-        });
-        const lx = sx / count;
-        const lz = sz / count;
-
-        // Roles de botones por coordenadas exactas del hardware Maschine MK3
-        const isPlay = (lx > 13.0 && lz < -1.4 && lz > -1.7);
-        const isStop = (lx > 13.0 && lz < -0.3 && lz > -0.7);
-        const isMode = (lx > 13.0 && lz > -0.15 && lz < 0.25); // Botón físico PAD MODE (Modo Libre / Step)
-        const isClear = (lx > 10.5 && lx < 11.5 && lz < -1.4 && lz > -1.7);
-        const isBpm = (lx > 10.5 && lx < 11.5 && lz < -0.8 && lz > -1.2);
-        const isLed1 = (lx < -10.5 && lz > 1.3 && lz < 1.7);
-        const isLed2 = (lx < -10.5 && lz > 2.0 && lz < 2.4);
-        const isLed3 = (lx < -10.5 && lz > 2.7 && lz < 3.1);
-        const isLed4 = (lx < -10.5 && lz > 3.3 && lz < 3.8);
-
-        // Botones sobre la pantalla LCD: Activar/Desactivar Compás 1..4 en el Loop
-        const isLoopBar = (lx > -1.8 && lx < -0.5 && lz < 0.3);
-        const loopBarIdx = isLoopBar ? mapButtonCol(lz) : -1;
-
-        // Botones bajo la pantalla LCD: Seleccionar Compás 1..4 a editar en los 16 pads
-        const isEditBar = (lx > 6.0 && lx < 7.4 && lz < 0.3);
-        const editBarIdx = isEditBar ? mapButtonCol(lz) : -1;
-
-        const subGeom = new THREE.BufferGeometry();
-        const oldToNew = new Map();
-        const newPos = [];
-        const newNorm = [];
-        const newUv = [];
-        const newIdx = [];
-        comp.forEach((t) => {
-          for (let k = 0; k < 3; k++) {
-            const oldI = indexAttr.getX(t * 3 + k);
-            if (!oldToNew.has(oldI)) {
-              const newI = newPos.length / 3;
-              oldToNew.set(oldI, newI);
-              newPos.push(posAttr.getX(oldI), posAttr.getY(oldI), posAttr.getZ(oldI));
-              if (normAttr) newNorm.push(normAttr.getX(oldI), normAttr.getY(oldI), normAttr.getZ(oldI));
-              if (uvAttr) newUv.push(uvAttr.getX(oldI), uvAttr.getY(oldI));
-            }
-            newIdx.push(oldToNew.get(oldI));
-          }
-        });
-        subGeom.setAttribute('position', new THREE.Float32BufferAttribute(newPos, 3));
-        if (normAttr) subGeom.setAttribute('normal', new THREE.Float32BufferAttribute(newNorm, 3));
-        if (uvAttr) subGeom.setAttribute('uv', new THREE.Float32BufferAttribute(newUv, 2));
-        subGeom.setIndex(newIdx);
-        subGeom.computeVertexNormals();
-        subGeom.computeBoundingBox();
-        subGeom.computeBoundingSphere();
-
-        let color = '#2c333f';
-        let emissive = '#000000';
-        let emissiveIntensity = 0;
-        let role = 'generic';
-
-        if (isPlay) {
-          role = 'play';
-          color = '#059669';
-          emissive = '#10b981';
-          emissiveIntensity = 0.4;
-        } else if (isStop) {
-          role = 'stop';
-          color = '#334155';
-        } else if (isMode) {
-          role = 'mode';
-          color = (this.playMode === 'FREE') ? '#f59e0b' : '#334155';
-          emissive = (this.playMode === 'FREE') ? '#d97706' : '#000000';
-          emissiveIntensity = (this.playMode === 'FREE') ? 0.8 : 0;
-        } else if (isClear) {
-          role = 'clear';
-          color = '#b91c1c';
-          emissive = '#ef4444';
-          emissiveIntensity = 0.4;
-        } else if (isBpm) {
-          role = 'bpm';
-          color = '#0284c7';
-          emissive = '#38bdf8';
-          emissiveIntensity = 0.4;
-        } else if (isLoopBar) {
-          role = `loop_bar_${loopBarIdx}`;
-        } else if (isEditBar) {
-          role = `edit_bar_${editBarIdx}`;
-        } else if (isLed1) {
-          role = 'led_0';
-          color = '#334155';
-        } else if (isLed2) {
-          role = 'led_1';
-          color = '#334155';
-        } else if (isLed3) {
-          role = 'led_2';
-          color = '#334155';
-        } else if (isLed4) {
-          role = 'led_3';
-          color = '#334155';
-        }
-
-        const mat = new THREE.MeshStandardMaterial({
-          color: color,
-          emissive: emissive,
-          emissiveIntensity: emissiveIntensity,
+        const material = new THREE.MeshStandardMaterial({
+          color: appearance.color,
+          emissive: appearance.emissive,
+          emissiveIntensity: appearance.emissiveIntensity,
           roughness: 0.4,
           metalness: 0.15,
           side: THREE.DoubleSide
         });
 
-        const capMesh = new THREE.Mesh(subGeom, mat);
-        capMesh.name = `btn_cap_${role}_${bIdx}`;
+        const capMesh = new THREE.Mesh(geometry, material);
+        capMesh.name = `btn_cap_${descriptor.role}_${idx}`;
         capMesh.el = modelEl;
-        btnMesh.parent.add(capMesh);
+        btnContainer.parent.add(capMesh);
 
-        if (isPlay) {
-          this.btnPlayMesh = capMesh;
-          capMesh.userData = { isButton: true, action: 'togglePlay' };
-          this.hardwareButtonMeshes.push(capMesh);
-        } else if (isStop) {
-          this.btnStopMesh = capMesh;
-          capMesh.userData = { isButton: true, action: 'stop' };
-          this.hardwareButtonMeshes.push(capMesh);
-        } else if (isMode) {
-          this.btnModeMesh = capMesh;
-          capMesh.userData = { isButton: true, action: 'toggleMode' };
-          this.hardwareButtonMeshes.push(capMesh);
-        } else if (isClear) {
-          this.btnClearMesh = capMesh;
-          capMesh.userData = { isButton: true, action: 'clear' };
-          this.hardwareButtonMeshes.push(capMesh);
-        } else if (isBpm) {
-          this.btnBpmMesh = capMesh;
-          capMesh.userData = { isButton: true, action: 'bpm' };
-          this.hardwareButtonMeshes.push(capMesh);
-        } else if (isLoopBar && loopBarIdx >= 0) {
-          this.loopBarButtonMeshes[loopBarIdx] = capMesh;
-          capMesh.userData = { isButton: true, action: 'toggleLoopBar', barIndex: loopBarIdx };
-          this.hardwareButtonMeshes.push(capMesh);
-        } else if (isEditBar && editBarIdx >= 0) {
-          this.editBarButtonMeshes[editBarIdx] = capMesh;
-          capMesh.userData = { isButton: true, action: 'selectEditBar', barIndex: editBarIdx };
-          this.hardwareButtonMeshes.push(capMesh);
-        } else if (isLed1) {
-          this.tempoLedMeshes[0] = capMesh;
-        } else if (isLed2) {
-          this.tempoLedMeshes[1] = capMesh;
-        } else if (isLed3) {
-          this.tempoLedMeshes[2] = capMesh;
-        } else if (isLed4) {
-          this.tempoLedMeshes[3] = capMesh;
-        }
+        this.registerHardwareButtonMesh(capMesh, descriptor);
       });
 
       this.updateBarButtonsVisual();
+      btnContainer.raycast = () => {};
+      btnContainer.parent?.remove(btnContainer);
+    },
 
-      // Eliminamos la malla combinada de botones para que no interfiera en la interacción
-      btnMesh.raycast = () => {};
-      if (btnMesh.parent) {
-        btnMesh.parent.remove(btnMesh);
+    registerHardwareButtonMesh: function (capMesh, descriptor) {
+      if (descriptor.type === 'led') {
+        this.tempoLedMeshes[descriptor.ledIndex] = capMesh;
+        return;
       }
-    }
 
-    // 5. Pantalla LCD central de alta resolución encajada en el bisel de Object_6
-    // Nota: Object_10 en el GLB es el indicador superior izquierdo; la pantalla dual central está en [-2.718..-0.752, 3.378..4.012]
-    const miniStripMesh = rootMesh.getObjectByName('Object_10');
-    if (miniStripMesh) {
-      miniStripMesh.visible = true;
-      miniStripMesh.material = new THREE.MeshStandardMaterial({
-        color: '#0ea5e9',
-        emissive: '#0284c7',
-        emissiveIntensity: 0.65,
-        roughness: 0.25,
-        side: THREE.DoubleSide
-      });
-    }
+      if (!descriptor.action) return;
 
-    this.screenCanvas = document.createElement('canvas');
-    this.screenCanvas.width = 680;
-    this.screenCanvas.height = 204;
-    this.screenContext = this.screenCanvas.getContext('2d');
-    this.screenTexture = new THREE.CanvasTexture(this.screenCanvas);
-    this.screenTexture.anisotropy = 4;
+      capMesh.userData = {
+        isButton: true,
+        action: descriptor.action,
+        barIndex: descriptor.barIndex
+      };
+      this.hardwareButtonMeshes.push(capMesh);
 
-    const lcdGeom = new THREE.PlaneGeometry(1.88, 0.50);
-    const lcdMat = new THREE.MeshBasicMaterial({
-      map: this.screenTexture,
-      side: THREE.DoubleSide
-    });
-    this.screenMesh = new THREE.Mesh(lcdGeom, lcdMat);
-    this.screenMesh.name = 'maschine_central_lcd';
-    // Posicionada a ras sobre el rebaje del chasis (+2.3 deg sigue la inclinación real del panel frontal hacia arriba)
-    this.screenMesh.position.set(-1.735, 3.69, -0.540);
-    this.screenMesh.rotation.x = THREE.MathUtils.degToRad(2.3);
-    rootMesh.add(this.screenMesh);
+      if (descriptor.role === 'play') this.btnPlayMesh = capMesh;
+      else if (descriptor.role === 'stop') this.btnStopMesh = capMesh;
+      else if (descriptor.role === 'mode') this.btnModeMesh = capMesh;
+      else if (descriptor.role === 'clear') this.btnClearMesh = capMesh;
+      else if (descriptor.role === 'bpm') this.btnBpmMesh = capMesh;
+      else if (descriptor.type === 'loopBar') this.loopBarButtonMeshes[descriptor.barIndex] = capMesh;
+      else if (descriptor.type === 'editBar') this.editBarButtonMeshes[descriptor.barIndex] = capMesh;
+    },
 
-    this.updateScreenDisplay();
-    this.updateHudTelemetry();
-
-    // 6. Configuración de Raycasting Directo Three.js (Ratón, Pantalla Táctil y Láser VR)
-    this.setupDirectRaycasting(modelEl);
-
-    this.modelPadsInitialized = true;
-    console.log('[DrumLab] Controlador Maschine MK3 100% integrado y operativo.');
-  },
-
-  /**
-   * Sincroniza cualquier cambio manual en un pad hacia el compás en edición actual
-   */
-  onPadToggled: function (row, col, isProgrammed) {
-    if (row >= 0 && row < 4 && col >= 0 && col < 4) {
-      this.patterns[this.editBar][row][col] = !!isProgrammed;
-    }
-  },
-
-  /**
-   * Retorna el índice del primer compás habilitado en el loop (0..3)
-   */
-  getFirstEnabledBar: function () {
-    const idx = this.enabledBars.findIndex(Boolean);
-    return idx >= 0 ? idx : 0;
-  },
-
-  /**
-   * Retorna el siguiente compás habilitado en el loop circular
-   */
-  getNextEnabledBar: function (currentBar) {
-    for (let offset = 1; offset <= 4; offset++) {
-      const candidate = (currentBar + offset) % 4;
-      if (this.enabledBars[candidate]) {
-        return candidate;
+    /**
+     * Inicializa el indicador superior (Object_10) y la pantalla LCD central CanvasTexture.
+     */
+    initCentralLcdDisplay: function (rootMesh) {
+      const miniStripMesh = rootMesh.getObjectByName('Object_10');
+      if (miniStripMesh) {
+        miniStripMesh.visible = true;
+        miniStripMesh.material = new THREE.MeshStandardMaterial({
+          color: '#0ea5e9',
+          emissive: '#0284c7',
+          emissiveIntensity: 0.65,
+          roughness: 0.25,
+          side: THREE.DoubleSide
+        });
       }
-    }
-    return currentBar;
-  },
 
-  /**
-   * Activa o desactiva un compás (0..3) dentro del bucle de reproducción
-   */
-  toggleLoopBar: function (barIndex) {
-    if (barIndex < 0 || barIndex > 3) return;
-    const activeCount = this.enabledBars.filter(Boolean).length;
-    // Garantizar que siempre quede al menos 1 compás activo para el bucle
-    if (this.enabledBars[barIndex] && activeCount <= 1) {
-      return;
-    }
-    this.enabledBars[barIndex] = !this.enabledBars[barIndex];
+      this.screenCanvas = document.createElement('canvas');
+      this.screenCanvas.width = 680;
+      this.screenCanvas.height = 204;
+      this.screenContext = this.screenCanvas.getContext('2d');
+      this.screenTexture = new THREE.CanvasTexture(this.screenCanvas);
+      this.screenTexture.anisotropy = 4;
 
-    // Si se desactivó el compás que estaba sonando, saltar limpiamente al primero activo
-    if (this.isSequencerRunning && !this.enabledBars[this.playBar]) {
-      this.playBar = this.getFirstEnabledBar();
-    }
+      const { width, height } = MASCHINE_HARDWARE.LCD_SIZE;
+      const { x, y, z } = MASCHINE_HARDWARE.LCD_POSITION;
+      const lcdGeom = new THREE.PlaneGeometry(width, height);
+      const lcdMat = new THREE.MeshBasicMaterial({ map: this.screenTexture, side: THREE.DoubleSide });
 
-    this.updateBarButtonsVisual();
-    this.updateScreenDisplay();
-    this.updateHudTelemetry();
-  },
+      this.screenMesh = new THREE.Mesh(lcdGeom, lcdMat);
+      this.screenMesh.name = 'maschine_central_lcd';
+      this.screenMesh.position.set(x, y, z);
+      this.screenMesh.rotation.x = THREE.MathUtils.degToRad(MASCHINE_HARDWARE.LCD_TILT_DEG);
+      rootMesh.add(this.screenMesh);
+    },
 
-  /**
-   * Cambia el compás visible y editable en los 16 pads físicos de la Maschine
-   */
-  selectEditBar: function (barIndex) {
-    if (barIndex < 0 || barIndex > 3) return;
-    this.editBar = barIndex;
+    /* ----------------------------------------------------------------------
+       Gestión de Patrones Multi-Compás (4 Compases × 4 Voces × 4 Tiempos)
+       ---------------------------------------------------------------------- */
 
-    // Reflejar inmediatamente el patrón guardado de ese compás en la matriz 4x4 sin disparar audio
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        const pad = this.padMatrix.get(`${r}_${c}`);
-        if (pad) {
-          pad.setState(this.patterns[this.editBar][r][c] ? 'ACTIVO_ESPERA' : 'INACTIVO');
+    onPadToggled: function (row, col, isProgrammed) {
+      if (row >= 0 && row < SEQUENCER_CONFIG.ROW_COUNT && col >= 0 && col < SEQUENCER_CONFIG.COL_COUNT) {
+        this.patterns[this.editBar][row][col] = Boolean(isProgrammed);
+      }
+    },
+
+    getFirstEnabledBar: function () {
+      const idx = this.enabledBars.findIndex(Boolean);
+      return idx >= 0 ? idx : 0;
+    },
+
+    getNextEnabledBar: function (currentBar) {
+      const { BAR_COUNT } = SEQUENCER_CONFIG;
+      for (let offset = 1; offset <= BAR_COUNT; offset++) {
+        const candidate = (currentBar + offset) % BAR_COUNT;
+        if (this.enabledBars[candidate]) return candidate;
+      }
+      return currentBar;
+    },
+
+    toggleLoopBar: function (barIndex) {
+      if (barIndex < 0 || barIndex >= SEQUENCER_CONFIG.BAR_COUNT) return;
+      const activeCount = this.enabledBars.filter(Boolean).length;
+      if (this.enabledBars[barIndex] && activeCount <= 1) return;
+
+      this.enabledBars[barIndex] = !this.enabledBars[barIndex];
+      if (this.isSequencerRunning && !this.enabledBars[this.playBar]) {
+        this.playBar = this.getFirstEnabledBar();
+      }
+
+      this.updateBarButtonsVisual();
+      this.updateScreenDisplay();
+      this.updateHudTelemetry();
+    },
+
+    selectEditBar: function (barIndex) {
+      if (barIndex < 0 || barIndex >= SEQUENCER_CONFIG.BAR_COUNT) return;
+      this.editBar = barIndex;
+
+      const armedState = window.PAD_STATE ? window.PAD_STATE.ARMED : 'ACTIVO_ESPERA';
+      const idleState = window.PAD_STATE ? window.PAD_STATE.IDLE : 'INACTIVO';
+
+      for (let r = 0; r < SEQUENCER_CONFIG.ROW_COUNT; r++) {
+        for (let c = 0; c < SEQUENCER_CONFIG.COL_COUNT; c++) {
+          const pad = this.padMatrix.get(`${r}_${c}`);
+          if (pad) {
+            pad.setState(this.patterns[this.editBar][r][c] ? armedState : idleState);
+          }
         }
       }
-    }
 
-    this.updateBarButtonsVisual();
-    this.updateScreenDisplay();
-    this.updateHudTelemetry();
-  },
+      this.updateBarButtonsVisual();
+      this.updateScreenDisplay();
+      this.updateHudTelemetry();
+    },
 
-  /**
-   * Actualiza los colores emisivos de las dos filas de botones multi-compás
-   */
-  updateBarButtonsVisual: function () {
-    for (let i = 0; i < 4; i++) {
-      // Fila superior LCD: Estado ON/OFF de cada compás en el Loop
-      const loopMesh = this.loopBarButtonMeshes[i];
-      if (loopMesh && loopMesh.material) {
+    toggleMode: function (forcedMode) {
+      if (forcedMode === PLAY_MODE.STEP || forcedMode === PLAY_MODE.FREE) {
+        this.playMode = forcedMode;
+      } else {
+        this.playMode = (this.playMode === PLAY_MODE.STEP) ? PLAY_MODE.FREE : PLAY_MODE.STEP;
+      }
+
+      this.updateModeVisuals();
+      this.updateScreenDisplay();
+      this.updateHudTelemetry();
+    },
+
+    /* ----------------------------------------------------------------------
+       Actualización Visual (LEDs, Botones Hardware, LCD Three.js y HUD)
+       ---------------------------------------------------------------------- */
+
+    updateBarButtonsVisual: function () {
+      for (let i = 0; i < SEQUENCER_CONFIG.BAR_COUNT; i++) {
         const isPlayingThis = this.isSequencerRunning && (this.playBar === i);
+
+        // Fila superior LCD: compases incluidos en el bucle
         if (this.enabledBars[i]) {
-          loopMesh.material.color.set(isPlayingThis ? '#4ade80' : '#16a34a');
-          loopMesh.material.emissive.set('#22c55e');
-          loopMesh.material.emissiveIntensity = isPlayingThis ? 1.5 : 0.75;
+          applyMeshAppearance(this.loopBarButtonMeshes[i], {
+            color: isPlayingThis ? '#4ade80' : '#16a34a',
+            emissive: '#22c55e',
+            emissiveIntensity: isPlayingThis ? 1.5 : 0.75
+          });
         } else {
-          loopMesh.material.color.set('#2c333f');
-          loopMesh.material.emissive.set('#000000');
-          loopMesh.material.emissiveIntensity = 0;
+          applyMeshAppearance(this.loopBarButtonMeshes[i], {
+            color: '#2c333f',
+            emissive: '#000000',
+            emissiveIntensity: 0
+          });
         }
-      }
 
-      // Fila inferior LCD (círculo verde): Compás actualmente seleccionado para editar
-      const editMesh = this.editBarButtonMeshes[i];
-      if (editMesh && editMesh.material) {
+        // Fila inferior LCD: compás actualmente en edición
         if (this.editBar === i) {
-          editMesh.material.color.set('#38bdf8');
-          editMesh.material.emissive.set('#38bdf8');
-          editMesh.material.emissiveIntensity = 1.25;
+          applyMeshAppearance(this.editBarButtonMeshes[i], {
+            color: '#38bdf8',
+            emissive: '#38bdf8',
+            emissiveIntensity: 1.25
+          });
         } else if (this.enabledBars[i]) {
-          editMesh.material.color.set('#334155');
-          editMesh.material.emissive.set('#0284c7');
-          editMesh.material.emissiveIntensity = 0.22;
+          applyMeshAppearance(this.editBarButtonMeshes[i], {
+            color: '#334155',
+            emissive: '#0284c7',
+            emissiveIntensity: 0.22
+          });
         } else {
-          editMesh.material.color.set('#2c333f');
-          editMesh.material.emissive.set('#000000');
-          editMesh.material.emissiveIntensity = 0;
+          applyMeshAppearance(this.editBarButtonMeshes[i], {
+            color: '#2c333f',
+            emissive: '#000000',
+            emissiveIntensity: 0
+          });
         }
       }
-    }
-  },
+    },
 
-  /**
-   * Alterna entre el modo secuenciador por pasos (STEP) y el modo libre en directo (FREE)
-   * En Modo Libre, los pads suenan al instante (<15ms) sin alterar el patrón programado en los compases.
-   * @param {'STEP'|'FREE'} [forcedMode]
-   */
-  toggleMode: function (forcedMode) {
-    if (forcedMode && (forcedMode === 'STEP' || forcedMode === 'FREE')) {
-      this.playMode = forcedMode;
-    } else {
-      this.playMode = (this.playMode === 'STEP') ? 'FREE' : 'STEP';
-    }
+    updateModeVisuals: function () {
+      const isFree = (this.playMode === PLAY_MODE.FREE);
+      applyMeshAppearance(this.btnModeMesh, {
+        color: isFree ? '#f59e0b' : '#334155',
+        emissive: isFree ? '#d97706' : '#000000',
+        emissiveIntensity: isFree ? 0.85 : 0
+      });
+    },
 
-    this.updateModeVisuals();
-    this.updateScreenDisplay();
-    this.updateHudTelemetry();
-  },
+    updateTempoLeds: function (activeCol) {
+      for (let i = 0; i < SEQUENCER_CONFIG.COL_COUNT; i++) {
+        if (i === activeCol) {
+          applyMeshAppearance(this.tempoLedMeshes[i], {
+            color: '#ffffff',
+            emissive: '#38bdf8',
+            emissiveIntensity: 2.0
+          });
+        } else {
+          applyMeshAppearance(this.tempoLedMeshes[i], {
+            color: '#2c333f',
+            emissive: '#000000',
+            emissiveIntensity: 0
+          });
+        }
+      }
+    },
 
-  /**
-   * Actualiza el aspecto emisivo del botón de hardware físico PAD MODE
-   */
-  updateModeVisuals: function () {
-    if (this.btnModeMesh && this.btnModeMesh.material) {
-      const isFree = (this.playMode === 'FREE');
-      this.btnModeMesh.material.color.set(isFree ? '#f59e0b' : '#334155');
-      this.btnModeMesh.material.emissive.set(isFree ? '#d97706' : '#000000');
-      this.btnModeMesh.material.emissiveIntensity = isFree ? 0.85 : 0;
-    }
-  },
+    updatePlayButtonVisual: function (isPlaying) {
+      applyMeshAppearance(this.btnPlayMesh, {
+        color: isPlaying ? '#10b981' : '#059669',
+        emissive: '#10b981',
+        emissiveIntensity: isPlaying ? 1.6 : 0.4
+      });
+    },
 
-  /**
-   * Actualiza la pantalla digital LCD central del controlador (BPM, Loop, Compás, Step y Modo)
-   */
-  updateScreenDisplay: function () {
-    if (!this.screenContext || !this.screenTexture) return;
-    const ctx = this.screenContext;
-    const W = this.screenCanvas.width;
-    const H = this.screenCanvas.height;
+    flashHardwareButton: function (mesh, restingIntensity = 0.4) {
+      if (!mesh || !mesh.material) return;
+      mesh.material.emissiveIntensity = 1.8;
+      setTimeout(() => {
+        if (mesh && mesh.material) {
+          mesh.material.emissiveIntensity = restingIntensity;
+        }
+      }, SEQUENCER_CONFIG.BUTTON_FLASH_MS);
+    },
 
-    // Fondo OLED profundo
-    ctx.fillStyle = '#050a14';
-    ctx.fillRect(0, 0, W, H);
+    updateScreenDisplay: function () {
+      if (!this.screenContext || !this.screenTexture) return;
+      const ctx = this.screenContext;
+      const W = this.screenCanvas.width;
+      const H = this.screenCanvas.height;
 
-    // Marco interior sutil
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(1, 1, W - 2, H - 2);
+      // Fondo OLED y marco interior
+      ctx.fillStyle = '#050a14';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, W - 2, H - 2);
 
-    const colW = (W - 24) / 4;
+      const colW = (W - 24) / SEQUENCER_CONFIG.BAR_COUNT;
 
-    // 1. Tira superior: Estado LOOP 1..4 (alineada bajo los 4 botones superiores)
-    for (let i = 0; i < 4; i++) {
-      const x = 12 + i * colW + 4;
-      const w = colW - 8;
-      const isEnabled = this.enabledBars[i];
-      const isPlayingBar = this.isSequencerRunning && (this.playBar === i);
+      // 1. Tira superior: Estado LOOP 1..4
+      for (let i = 0; i < SEQUENCER_CONFIG.BAR_COUNT; i++) {
+        const x = 12 + i * colW + 4;
+        const w = colW - 8;
+        const isEnabled = this.enabledBars[i];
+        const isPlayingBar = this.isSequencerRunning && (this.playBar === i);
 
-      ctx.fillStyle = isEnabled ? (isPlayingBar ? '#22c55e' : '#14532d') : '#0f172a';
-      ctx.fillRect(x, 8, w, 34);
-      ctx.strokeStyle = isPlayingBar ? '#ffffff' : (isEnabled ? '#22c55e' : '#334155');
-      ctx.lineWidth = isPlayingBar ? 2.5 : 1.5;
-      ctx.strokeRect(x, 8, w, 34);
+        ctx.fillStyle = isEnabled ? (isPlayingBar ? '#22c55e' : '#14532d') : '#0f172a';
+        ctx.fillRect(x, 8, w, 34);
+        ctx.strokeStyle = isPlayingBar ? '#ffffff' : (isEnabled ? '#22c55e' : '#334155');
+        ctx.lineWidth = isPlayingBar ? 2.5 : 1.5;
+        ctx.strokeRect(x, 8, w, 34);
 
-      ctx.fillStyle = isEnabled ? '#ffffff' : '#64748b';
-      ctx.font = 'bold 17px monospace';
-      ctx.textAlign = 'center';
+        ctx.fillStyle = isEnabled ? '#ffffff' : '#64748b';
+        ctx.font = 'bold 17px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`LOOP ${i + 1}`, x + w / 2, 25);
+      }
+
+      // 2. Franja central: PLAY/STOP + Paso + Modo + BPM
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 38px monospace';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`LOOP ${i + 1}`, x + w / 2, 25);
-    }
+      ctx.fillStyle = this.isSequencerRunning ? '#22c55e' : '#64748b';
+      ctx.fillText(this.isSequencerRunning ? 'PLAY' : 'STOP', 18, 98);
 
-    // 2. Franja central: PLAY/STOP + STEP + MODO OPERATIVO + BPM GRANDE
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 38px monospace';
-    ctx.textBaseline = 'middle';
-    if (this.isSequencerRunning) {
-      ctx.fillStyle = '#22c55e';
-      ctx.fillText('PLAY', 18, 98);
-    } else {
-      ctx.fillStyle = '#64748b';
-      ctx.fillText('STOP', 18, 98);
-    }
+      ctx.fillStyle = this.isSequencerRunning ? '#f59e0b' : '#475569';
+      ctx.font = 'bold 22px monospace';
+      const barStepText = (this.isSequencerRunning && this.currentStep >= 0)
+        ? `B${this.playBar + 1}:S${this.currentStep + 1}`
+        : `BAR ${this.editBar + 1}`;
+      ctx.fillText(barStepText, 142, 98);
 
-    // Compás en reproducción y paso
-    ctx.fillStyle = this.isSequencerRunning ? '#f59e0b' : '#475569';
-    ctx.font = 'bold 22px monospace';
-    const barStepText = this.isSequencerRunning && this.currentStep >= 0
-      ? `B${this.playBar + 1}:S${this.currentStep + 1}`
-      : `BAR ${this.editBar + 1}`;
-    ctx.fillText(barStepText, 142, 98);
+      const modeX = 278;
+      const isFree = (this.playMode === PLAY_MODE.FREE);
+      ctx.fillStyle = isFree ? 'rgba(245, 158, 11, 0.22)' : 'rgba(56, 189, 248, 0.16)';
+      ctx.fillRect(modeX, 76, 168, 38);
+      ctx.strokeStyle = isFree ? '#f59e0b' : '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(modeX, 76, 168, 38);
 
-    // Indicador del Modo Activo: STEP vs FREE (Live Perform)
-    const modeX = 278;
-    const isFree = (this.playMode === 'FREE');
-    ctx.fillStyle = isFree ? 'rgba(245, 158, 11, 0.22)' : 'rgba(56, 189, 248, 0.16)';
-    ctx.fillRect(modeX, 76, 168, 38);
-    ctx.strokeStyle = isFree ? '#f59e0b' : '#38bdf8';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(modeX, 76, 168, 38);
-
-    ctx.fillStyle = isFree ? '#fbbf24' : '#7dd3fc';
-    ctx.font = 'bold 18px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(isFree ? 'MODE: FREE' : 'MODE: STEP', modeX + 84, 98);
-
-    // BPM grande de altísimo contraste a la derecha
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#38bdf8';
-    ctx.font = 'bold 44px monospace';
-    ctx.fillText(`${this.data.bpm} BPM`, W - 18, 98);
-
-    // 3. Tira inferior: Selector EDIT 1..4 (alineada sobre los 4 botones del círculo verde)
-    for (let i = 0; i < 4; i++) {
-      const x = 12 + i * colW + 4;
-      const w = colW - 8;
-      const isEditing = (this.editBar === i);
-
-      ctx.fillStyle = isEditing ? '#0284c7' : '#0f172a';
-      ctx.fillRect(x, H - 42, w, 34);
-      ctx.strokeStyle = isEditing ? '#7dd3fc' : '#334155';
-      ctx.lineWidth = isEditing ? 2.5 : 1.5;
-      ctx.strokeRect(x, H - 42, w, 34);
-
-      ctx.fillStyle = isEditing ? '#ffffff' : '#94a3b8';
-      ctx.font = 'bold 17px monospace';
+      ctx.fillStyle = isFree ? '#fbbf24' : '#7dd3fc';
+      ctx.font = 'bold 18px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(`EDIT ${i + 1}`, x + w / 2, H - 25);
-    }
+      ctx.fillText(isFree ? 'MODE: FREE' : 'MODE: STEP', modeX + 84, 98);
 
-    this.screenTexture.needsUpdate = true;
-  },
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 44px monospace';
+      ctx.fillText(`${this.data.bpm} BPM`, W - 18, 98);
 
-  /**
-   * Sincroniza la lectura de BPM, compás y modo en la barra HUD HTML superior
-   */
-  updateHudTelemetry: function () {
-    const hudBpmEl = document.getElementById('hudBpmBadge');
-    if (hudBpmEl) {
-      const activeBars = this.enabledBars
-        .map((on, idx) => (on ? idx + 1 : null))
-        .filter(Boolean)
-        .join(',');
-      hudBpmEl.textContent = `${this.data.bpm} BPM · [${this.playMode}] · Edit B${this.editBar + 1} · Loop [${activeBars}]`;
-    }
+      // 3. Tira inferior: Selector EDIT 1..4
+      for (let i = 0; i < SEQUENCER_CONFIG.BAR_COUNT; i++) {
+        const x = 12 + i * colW + 4;
+        const w = colW - 8;
+        const isEditing = (this.editBar === i);
 
-    const hudModeBtn = document.getElementById('hudBtnModeToggle');
-    const hudModeText = document.getElementById('hudModeText');
-    if (hudModeBtn) {
-      hudModeBtn.classList.toggle('mode-free', this.playMode === 'FREE');
-      hudModeBtn.setAttribute('aria-pressed', this.playMode === 'FREE' ? 'true' : 'false');
-    }
-    if (hudModeText) {
-      hudModeText.textContent = `Modo: ${this.playMode}`;
-    }
-  },
+        ctx.fillStyle = isEditing ? '#0284c7' : '#0f172a';
+        ctx.fillRect(x, H - 42, w, 34);
+        ctx.strokeStyle = isEditing ? '#7dd3fc' : '#334155';
+        ctx.lineWidth = isEditing ? 2.5 : 1.5;
+        ctx.strokeRect(x, H - 42, w, 34);
 
-  /**
-   * Sistema de Raycasting directo de Three.js:
-   * Interactúa con los 16 pads nativos y los botones de hardware físico
-   */
-  setupDirectRaycasting: function (modelEl) {
-    const sceneEl = this.el.sceneEl;
-    const raycaster = new THREE.Raycaster();
+        ctx.fillStyle = isEditing ? '#ffffff' : '#94a3b8';
+        ctx.font = 'bold 17px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`EDIT ${i + 1}`, x + w / 2, H - 25);
+      }
 
-    const getHitTarget = (clientX, clientY) => {
-      const canvas = sceneEl.canvas || document.querySelector('canvas');
-      const camera = sceneEl.camera;
-      if (!canvas || !camera) return null;
+      this.screenTexture.needsUpdate = true;
+    },
 
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return null;
+    updateHudTelemetry: function () {
+      const hudModeBtn = document.getElementById('hudBtnModeToggle');
+      const hudModeText = document.getElementById('hudModeText');
+      const isFree = (this.playMode === PLAY_MODE.FREE);
 
-      const mouse = new THREE.Vector2(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1
+      if (hudModeBtn) {
+        hudModeBtn.classList.toggle('mode-free', isFree);
+        hudModeBtn.setAttribute('aria-pressed', isFree ? 'true' : 'false');
+      }
+      if (hudModeText) {
+        hudModeText.textContent = `Modo: ${this.playMode}`;
+      }
+    },
+
+    /* ----------------------------------------------------------------------
+       Interacción Multimodal (Raycasting Directo Three.js, WebXR y Teclado)
+       ---------------------------------------------------------------------- */
+
+    dispatchHardwareAction: function (action, barIndex) {
+      const actions = {
+        togglePlay: () => this.togglePlay(),
+        stop: () => this.stopPlayback(),
+        clear: () => this.clearPattern(),
+        bpm: () => this.cycleBpm(),
+        toggleMode: () => this.toggleMode(),
+        toggleLoopBar: () => this.toggleLoopBar(barIndex),
+        selectEditBar: () => this.selectEditBar(barIndex)
+      };
+      actions[action]?.();
+    },
+
+    setupDirectRaycasting: function (modelEl) {
+      const sceneEl = this.el.sceneEl;
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let lastPointerHandledTime = 0;
+
+      const isCanvasEventTarget = (target) => (
+        !target
+        || target.tagName === 'CANVAS'
+        || target === document.body
+        || target === document.documentElement
       );
 
-      raycaster.setFromCamera(mouse, camera);
+      const getHitTarget = (clientX, clientY) => {
+        const canvas = sceneEl.canvas || document.querySelector('canvas');
+        const camera = sceneEl.camera;
+        if (!canvas || !camera) return null;
 
-      // 1. Probar primero con los 16 pads
-      const padHits = raycaster.intersectObjects(this.padMeshes, false);
-      if (padHits.length > 0) {
-        return { type: 'pad', target: padHits[0].object.userData?.pad || null };
-      }
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return null;
 
-      // 2. Probar con los botones de hardware (Transporte y Compases)
-      const btnHits = raycaster.intersectObjects(this.hardwareButtonMeshes, false);
-      if (btnHits.length > 0) {
-        const ud = btnHits[0].object.userData || {};
-        return { type: 'button', target: ud.action || null, barIndex: ud.barIndex };
-      }
+        pointer.set(
+          ((clientX - rect.left) / rect.width) * 2 - 1,
+          -((clientY - rect.top) / rect.height) * 2 + 1
+        );
+        raycaster.setFromCamera(pointer, camera);
 
-      // 3. Probar con el botón 3D de retorno al estudio (solo para estado hover de cursor; el clic se procesa en pointerup)
-      const backBtnEl = document.getElementById('btn-back-studio');
-      if (backBtnEl && backBtnEl.object3D) {
-        const backHits = raycaster.intersectObject(backBtnEl.object3D, true);
-        if (backHits.length > 0) {
+        const padHits = raycaster.intersectObjects(this.padMeshes, false);
+        if (padHits.length > 0) {
+          return { type: 'pad', target: padHits[0].object.userData?.pad || null };
+        }
+
+        const btnHits = raycaster.intersectObjects(this.hardwareButtonMeshes, false);
+        if (btnHits.length > 0) {
+          const ud = btnHits[0].object.userData || {};
+          return { type: 'button', target: ud.action || null, barIndex: ud.barIndex };
+        }
+
+        const backBtnEl = document.getElementById('btn-back-studio');
+        if (backBtnEl?.object3D && raycaster.intersectObject(backBtnEl.object3D, true).length > 0) {
           return { type: 'backToStudio' };
         }
-      }
 
-      return null;
-    };
+        return null;
+      };
 
-    this.lastBtnTime = 0;
-    let lastPointerHandledTime = 0;
+      const handleHit = (hit) => {
+        if (!hit) return;
+        const now = getTimestamp();
 
-    const dispatchHardwareAction = (action, barIndex) => {
-      if (action === 'togglePlay') this.togglePlay();
-      else if (action === 'stop') this.stopPlayback();
-      else if (action === 'clear') this.clearPattern();
-      else if (action === 'bpm') this.cycleBpm();
-      else if (action === 'toggleMode') this.toggleMode();
-      else if (action === 'toggleLoopBar') this.toggleLoopBar(barIndex);
-      else if (action === 'selectEditBar') this.selectEditBar(barIndex);
-    };
+        if (hit.type === 'pad' && hit.target) {
+          this.triggerPadInteraction(hit.target);
+        } else if (hit.type === 'button') {
+          if (now - this.lastBtnTime < SEQUENCER_CONFIG.BUTTON_DEBOUNCE_MS) return;
+          this.lastBtnTime = now;
+          this.dispatchHardwareAction(hit.target, hit.barIndex);
+        }
+      };
 
-    const handleAction = (hit) => {
-      if (!hit) return;
-      const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      const onPointerDown = (evt) => {
+        if (!isCanvasEventTarget(evt.target)) return;
+        const hit = getHitTarget(evt.clientX, evt.clientY);
+        if (hit && hit.type !== 'backToStudio') {
+          evt.stopPropagation?.();
+          lastPointerHandledTime = getTimestamp();
+          handleHit(hit);
+        }
+      };
 
-      if (hit.type === 'pad' && hit.target) {
-        this.triggerPadInteraction(hit.target);
-      } else if (hit.type === 'button') {
-        if (now - this.lastBtnTime < 140) return;
-        this.lastBtnTime = now;
-        dispatchHardwareAction(hit.target, hit.barIndex);
-      }
-    };
+      const onPointerMove = (evt) => {
+        if (!isCanvasEventTarget(evt.target)) return;
+        document.body.style.cursor = getHitTarget(evt.clientX, evt.clientY) ? 'pointer' : 'default';
+      };
 
-    // Manejador unificado de puntero para ratón y pantallas táctiles
-    const onPointerDown = (evt) => {
-      if (evt.target && evt.target.tagName !== 'CANVAS' && evt.target !== document.body && evt.target !== document.documentElement) {
-        return;
-      }
-      const hit = getHitTarget(evt.clientX, evt.clientY);
-      if (hit && hit.type !== 'backToStudio') {
-        if (evt.stopPropagation) evt.stopPropagation();
-        lastPointerHandledTime = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-        handleAction(hit);
-      }
-    };
+      // Delegación para punteros láser WebXR (evitando duplicados con pointerdown de escritorio)
+      modelEl.classList.add('interactable');
+      const onAFrameClick = (evt) => {
+        const now = getTimestamp();
+        if (now - lastPointerHandledTime < SEQUENCER_CONFIG.POINTER_TO_AFRAME_DEDUP_MS) return;
 
-    window.addEventListener('pointerdown', onPointerDown, { passive: false });
+        const hitMesh = evt.detail?.intersection?.object;
+        if (!hitMesh) return;
 
-    // Manejador de puntero para cursor interactivo
-    const onPointerMove = (evt) => {
-      if (evt.target && evt.target.tagName !== 'CANVAS' && evt.target !== document.body && evt.target !== document.documentElement) {
-        return;
-      }
-      const hit = getHitTarget(evt.clientX, evt.clientY);
-      if (hit) {
-        document.body.style.cursor = 'pointer';
-      } else {
-        document.body.style.cursor = 'default';
-      }
-    };
+        if (hitMesh.userData?.pad) {
+          this.triggerPadInteraction(hitMesh.userData.pad, evt);
+        } else if (hitMesh.userData?.action) {
+          if (now - this.lastBtnTime < SEQUENCER_CONFIG.BUTTON_DEBOUNCE_MS) return;
+          this.lastBtnTime = now;
+          this.dispatchHardwareAction(hitMesh.userData.action, hitMesh.userData.barIndex);
+        }
+      };
 
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
+      window.addEventListener('pointerdown', onPointerDown, { passive: false });
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+      modelEl.addEventListener('click', onAFrameClick);
+      modelEl.addEventListener('touchend', onAFrameClick);
 
-    // Delegación para láseres WebXR de VR y compatibilidad de eventos A-Frame
-    modelEl.classList.add('interactable');
-    const onAFrameClick = (evt) => {
-      const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-      // Si el evento proviene de una interacción de ratón o táctil ya procesada de inmediato en pointerdown, descartar duplicado
-      if (now - lastPointerHandledTime < 450) {
-        return;
-      }
+      this.cleanupCallbacks.push(() => {
+        window.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('pointermove', onPointerMove);
+        modelEl.removeEventListener('click', onAFrameClick);
+        modelEl.removeEventListener('touchend', onAFrameClick);
+      });
+    },
 
-      const hitMesh = evt.detail?.intersection?.object;
-      if (!hitMesh) return;
-
-      if (hitMesh.userData?.pad) {
-        this.triggerPadInteraction(hitMesh.userData.pad, evt);
-      } else if (hitMesh.userData?.action) {
-        if (now - this.lastBtnTime < 140) return;
-        this.lastBtnTime = now;
-        dispatchHardwareAction(hitMesh.userData.action, hitMesh.userData.barIndex);
-      }
-    };
-
-    modelEl.addEventListener('click', onAFrameClick);
-    modelEl.addEventListener('touchend', onAFrameClick);
-  },
-
-  /**
-   * Enruta la interacción con un pad físico según el modo activo:
-   * - En 'FREE': dispara el audio instantáneo y la animación física sin alterar el patrón programado
-   * - En 'STEP': conmuta el estado programado en la matriz 4x4
-   * @param {PadMeshController} pad 
-   * @param {Event} [evt] 
-   */
-  triggerPadInteraction: function (pad, evt) {
-    if (!pad) return;
-    if (this.playMode === 'FREE') {
-      pad.triggerFreeHit(evt);
-    } else {
-      pad.onClick(evt);
-    }
-  },
-
-  /**
-   * Manejador de eventos de teclado físico (doble interfaz)
-   */
-  onKeyDown: function (evt) {
-    if (evt.target && (evt.target.tagName === 'INPUT' || evt.target.tagName === 'TEXTAREA')) {
-      return;
-    }
-
-    const key = evt.key.toLowerCase();
-
-    // 0. Ayuda y Leyenda modal: Tecla 'h' o '?' para alternar, 'escape' para cerrar
-    if (key === 'h' || key === '?') {
-      evt.preventDefault();
-      if (typeof window.toggleHelpModal === 'function') {
-        window.toggleHelpModal();
-      }
-      return;
-    }
-
-    if (key === 'escape') {
-      if (typeof window.closeHelpModal === 'function') {
-        window.closeHelpModal();
-      }
-      return;
-    }
-
-    // Si el modal de ayuda está abierto, pausamos la captura de notas del secuenciador
-    if (typeof window.isHelpModalOpen === 'function' && window.isHelpModalOpen()) {
-      return;
-    }
-
-    // 1. Navegación y conmutación de compases con teclas de flecha
-    if (evt.key === 'ArrowLeft' || evt.key === 'ArrowRight' || evt.key === 'ArrowUp' || evt.key === 'ArrowDown') {
-      evt.preventDefault();
-      const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-      if (this.lastArrowNavTime && (now - this.lastArrowNavTime < 180)) {
-        return; // Prevenir saltos erráticos por autorepetición rápida
-      }
-      this.lastArrowNavTime = now;
-
-      if (evt.key === 'ArrowLeft') {
-        const prevBar = (this.editBar + 3) % 4; // Cíclico: 1 -> 4 -> 3 -> 2 -> 1
-        this.selectEditBar(prevBar);
-      } else if (evt.key === 'ArrowRight') {
-        const nextBar = (this.editBar + 1) % 4; // Cíclico: 1 -> 2 -> 3 -> 4 -> 1
-        this.selectEditBar(nextBar);
-      } else if (evt.key === 'ArrowUp' || evt.key === 'ArrowDown') {
-        this.toggleLoopBar(this.editBar); // Activa / Desactiva el compás actualmente seleccionado en edición
-      }
-      return;
-    }
-
-    // 2. Conmutación de Modo Libre / Secuenciador con tecla 'M'
-    if (key === 'm') {
-      evt.preventDefault();
-      this.toggleMode();
-      return;
-    }
-
-    // 3. Barra espaciadora: Play / Stop
-    if (evt.code === 'Space' || key === ' ') {
-      evt.preventDefault();
-      this.togglePlay();
-      return;
-    }
-
-    // 4. Tecla 'b': Conmutar BPM cíclico (90 -> 120 -> 140)
-    if (key === 'b') {
-      evt.preventDefault();
-      this.cycleBpm();
-      return;
-    }
-
-    // 5. Limpiar patrón (Clear): Delete, Backspace o Shift + C
-    // Resuelve el conflicto: 'c' sola ahora activa el Bombo (Kick paso 3)
-    if (key === 'delete' || key === 'backspace' || (key === 'c' && evt.shiftKey)) {
-      evt.preventDefault();
-      this.clearPattern();
-      return;
-    }
-
-    // 6. Teclas isomórficas de la matriz 4x4 (1-4, Q-R, A-F, Z-V)
-    // Fila 0 Crash (1-4) | Fila 1 Hi-Hat (Q-R) | Fila 2 Snare (A-F) | Fila 3 Kick (Z, X, C, V)
-    if (this.keyMap.has(key)) {
-      evt.preventDefault();
-      evt.stopPropagation();
-      const coords = this.keyMap.get(key);
-      const pad = this.padMatrix.get(coords);
+    triggerPadInteraction: function (pad, evt) {
       if (!pad) return;
-      this.triggerPadInteraction(pad, evt);
-    }
-  },
-
-  /**
-   * Conmuta la reproducción
-   */
-  togglePlay: function () {
-    if (this.isSequencerRunning) {
-      this.stopPlayback();
-    } else {
-      this.startPlayback();
-    }
-  },
-
-  startPlayback: function () {
-    if (this.isSequencerRunning) return;
-
-    if (window.DrumLabAudio) {
-      window.DrumLabAudio.unlock();
-    }
-
-    this.isSequencerRunning = true;
-    this.playBar = this.getFirstEnabledBar();
-    this.currentStep = -1;
-    this.updatePlayButtonVisual(true);
-    this.updateBarButtonsVisual();
-    this.updateScreenDisplay();
-
-    const stepIntervalMs = (60 / this.data.bpm) * 1000;
-    this.onTick();
-    this.timerId = setInterval(this.onTick, stepIntervalMs);
-  },
-
-  stopPlayback: function () {
-    if (!this.isSequencerRunning) return;
-
-    this.isSequencerRunning = false;
-    if (this.timerId) {
-      clearInterval(this.timerId);
-      this.timerId = null;
-    }
-
-    this.currentStep = -1;
-    this.updateTempoLeds(-1);
-    this.updatePlayButtonVisual(false);
-    this.updateBarButtonsVisual();
-    this.updateScreenDisplay();
-  },
-
-  /**
-   * Pulso del reloj secuenciador: avanza por los pasos 1-4 y salta entre compases habilitados en loop
-   */
-  onTick: function () {
-    const prevStep = this.currentStep;
-    this.currentStep = (this.currentStep + 1) % 4;
-
-    // Al completar el paso 4 del compás actual, avanzar al siguiente compás activo en el bucle
-    if (prevStep === 3 && this.currentStep === 0) {
-      this.playBar = this.getNextEnabledBar(this.playBar);
-    }
-
-    // Actualiza LEDs de paso, iluminación de compases y pantalla LCD
-    this.updateTempoLeds(this.currentStep);
-    this.updateBarButtonsVisual();
-    this.updateScreenDisplay();
-
-    // Dispara todas las voces programadas en la columna actual del compás en reproducción
-    const barPattern = this.patterns[this.playBar];
-    if (!barPattern) return;
-
-    for (let row = 0; row < 4; row++) {
-      if (!barPattern[row][this.currentStep]) continue;
-
-      const key = `${row}_${this.currentStep}`;
-      const pad = this.padMatrix.get(key);
-      if (!pad) continue;
-
-      if (this.playBar === this.editBar) {
-        // El compás en reproducción coincide con el visible en los pads: destello físico + audio
-        pad.triggerDisparo('ACTIVO_ESPERA');
-      } else if (window.DrumLabAudio) {
-        // El usuario está editando otro compás distinto: reproducir audio sin destellar pads ajenos
-        window.DrumLabAudio.play(pad.voice);
-      }
-    }
-  },
-
-  /**
-   * Actualiza el estado visual de los 4 LEDs físicos sobre las columnas (0 a 3)
-   */
-  updateTempoLeds: function (activeCol) {
-    for (let i = 0; i < 4; i++) {
-      const ledMesh = this.tempoLedMeshes[i];
-      if (!ledMesh || !ledMesh.material) continue;
-
-      if (i === activeCol) {
-        ledMesh.material.color.set('#ffffff');
-        ledMesh.material.emissive.set('#38bdf8');
-        ledMesh.material.emissiveIntensity = 2.0;
+      if (this.playMode === PLAY_MODE.FREE) {
+        pad.triggerFreeHit(evt);
       } else {
-        ledMesh.material.color.set('#2c333f');
-        ledMesh.material.emissive.set('#000000');
-        ledMesh.material.emissiveIntensity = 0;
+        pad.onClick(evt);
       }
-    }
-  },
+    },
 
-  /**
-   * Alterna entre los valores de tempo: 90 -> 120 -> 140 -> 90 BPM
-   */
-  cycleBpm: function () {
-    this.currentBpmIndex = (this.currentBpmIndex + 1) % this.bpmOptions.length;
-    this.data.bpm = this.bpmOptions[this.currentBpmIndex];
+    onKeyDown: function (evt) {
+      const tagName = evt.target?.tagName;
+      if (tagName === 'INPUT' || tagName === 'TEXTAREA') return;
 
-    // Destello de feedback táctil en el botón BPM
-    if (this.btnBpmMesh && this.btnBpmMesh.material) {
-      this.btnBpmMesh.material.emissiveIntensity = 1.8;
-      setTimeout(() => {
-        if (this.btnBpmMesh && this.btnBpmMesh.material) {
-          this.btnBpmMesh.material.emissiveIntensity = 0.4;
+      const key = evt.key.toLowerCase();
+
+      // 0. Modal de ayuda (H / ? para alternar, Escape para cerrar)
+      if (key === 'h' || key === '?') {
+        evt.preventDefault();
+        window.toggleHelpModal?.();
+        return;
+      }
+      if (key === 'escape') {
+        window.closeHelpModal?.();
+        return;
+      }
+      if (window.isHelpModalOpen?.()) return;
+
+      // 1. Cursores de navegación multi-compás (Edit y Loop)
+      if (evt.key === 'ArrowLeft' || evt.key === 'ArrowRight' || evt.key === 'ArrowUp' || evt.key === 'ArrowDown') {
+        evt.preventDefault();
+        const now = getTimestamp();
+        if (now - this.lastArrowNavTime < SEQUENCER_CONFIG.ARROW_NAV_DEBOUNCE_MS) return;
+        this.lastArrowNavTime = now;
+
+        const { BAR_COUNT } = SEQUENCER_CONFIG;
+        if (evt.key === 'ArrowLeft') {
+          this.selectEditBar((this.editBar + BAR_COUNT - 1) % BAR_COUNT);
+        } else if (evt.key === 'ArrowRight') {
+          this.selectEditBar((this.editBar + 1) % BAR_COUNT);
+        } else {
+          this.toggleLoopBar(this.editBar);
         }
-      }, 120);
-    }
+        return;
+      }
 
-    this.updateScreenDisplay();
-    this.updateHudTelemetry();
+      // 2. Controles de modo, transporte, tempo y limpieza
+      if (key === 'm') {
+        evt.preventDefault();
+        this.toggleMode();
+        return;
+      }
+      if (evt.code === 'Space' || key === ' ') {
+        evt.preventDefault();
+        this.togglePlay();
+        return;
+      }
+      if (key === 'b') {
+        evt.preventDefault();
+        this.cycleBpm();
+        return;
+      }
+      // Shift+C / Delete / Backspace limpia el compás (C sola dispara Kick T3)
+      if (key === 'delete' || key === 'backspace' || (key === 'c' && evt.shiftKey)) {
+        evt.preventDefault();
+        this.clearPattern();
+        return;
+      }
 
-    if (this.isSequencerRunning) {
-      clearInterval(this.timerId);
+      // 3. Teclado isomórfico 4x4
+      const coords = this.keyMap.get(key);
+      if (coords) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        this.triggerPadInteraction(this.padMatrix.get(coords), evt);
+      }
+    },
+
+    /* ----------------------------------------------------------------------
+       Reloj Métrico y Controles de Transporte (Play / Stop / BPM / Clear)
+       ---------------------------------------------------------------------- */
+
+    togglePlay: function () {
+      if (this.isSequencerRunning) {
+        this.stopPlayback();
+      } else {
+        this.startPlayback();
+      }
+    },
+
+    startPlayback: function () {
+      if (this.isSequencerRunning) return;
+      window.DrumLabAudio?.unlock();
+
+      this.isSequencerRunning = true;
+      this.playBar = this.getFirstEnabledBar();
+      this.currentStep = -1;
+      this.updatePlayButtonVisual(true);
+      this.updateBarButtonsVisual();
+      this.updateScreenDisplay();
+
       const stepIntervalMs = (60 / this.data.bpm) * 1000;
+      this.onTick();
       this.timerId = setInterval(this.onTick, stepIntervalMs);
-    }
-  },
+    },
 
-  /**
-   * Borra la programación del compás en edición actual (reseteo a INACTIVO)
-   */
-  clearPattern: function () {
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        this.patterns[this.editBar][r][c] = false;
+    stopPlayback: function () {
+      if (!this.isSequencerRunning) return;
+
+      this.isSequencerRunning = false;
+      if (this.timerId) {
+        clearInterval(this.timerId);
+        this.timerId = null;
       }
-    }
 
-    this.padMatrix.forEach((pad) => {
-      pad.setState('INACTIVO');
-    });
+      this.currentStep = -1;
+      this.updateTempoLeds(-1);
+      this.updatePlayButtonVisual(false);
+      this.updateBarButtonsVisual();
+      this.updateScreenDisplay();
+    },
 
-    // Destello de feedback táctil en el botón Clear
-    if (this.btnClearMesh && this.btnClearMesh.material) {
-      this.btnClearMesh.material.emissiveIntensity = 1.8;
-      setTimeout(() => {
-        if (this.btnClearMesh && this.btnClearMesh.material) {
-          this.btnClearMesh.material.emissiveIntensity = 0.4;
-        }
-      }, 120);
-    }
+    onTick: function () {
+      const prevStep = this.currentStep;
+      this.currentStep = (this.currentStep + 1) % SEQUENCER_CONFIG.COL_COUNT;
 
-    this.updateScreenDisplay();
-    this.updateHudTelemetry();
+      if (prevStep === SEQUENCER_CONFIG.COL_COUNT - 1 && this.currentStep === 0) {
+        this.playBar = this.getNextEnabledBar(this.playBar);
+      }
 
-    try {
-      if (window.DrumLabAudio) {
-        const ctx = window.DrumLabAudio.getContext();
-        if (ctx) {
-          const osc = ctx.createOscillator();
-          const g = ctx.createGain();
-          osc.frequency.setValueAtTime(320, ctx.currentTime);
-          osc.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + 0.08);
-          g.gain.setValueAtTime(0.15, ctx.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
-          osc.connect(g);
-          g.connect(ctx.destination);
-          osc.start();
-          osc.stop(ctx.currentTime + 0.09);
+      this.updateTempoLeds(this.currentStep);
+      this.updateBarButtonsVisual();
+      this.updateScreenDisplay();
+
+      const barPattern = this.patterns[this.playBar];
+      if (!barPattern) return;
+
+      const armedState = window.PAD_STATE ? window.PAD_STATE.ARMED : 'ACTIVO_ESPERA';
+      for (let row = 0; row < SEQUENCER_CONFIG.ROW_COUNT; row++) {
+        if (!barPattern[row][this.currentStep]) continue;
+
+        const pad = this.padMatrix.get(`${row}_${this.currentStep}`);
+        if (!pad) continue;
+
+        if (this.playBar === this.editBar) {
+          pad.triggerDisparo(armedState);
+        } else {
+          window.DrumLabAudio?.play(pad.voice);
         }
       }
-    } catch (e) {}
-  },
+    },
 
-  /**
-   * Actualiza el botón de hardware Play entre verde activo e inactivo
-   */
-  updatePlayButtonVisual: function (isPlaying) {
-    if (!this.btnPlayMesh || !this.btnPlayMesh.material) return;
+    cycleBpm: function () {
+      this.currentBpmIndex = (this.currentBpmIndex + 1) % this.bpmOptions.length;
+      this.data.bpm = this.bpmOptions[this.currentBpmIndex];
 
-    if (isPlaying) {
-      this.btnPlayMesh.material.color.set('#10b981');
-      this.btnPlayMesh.material.emissive.set('#10b981');
-      this.btnPlayMesh.material.emissiveIntensity = 1.6;
-    } else {
-      this.btnPlayMesh.material.color.set('#059669');
-      this.btnPlayMesh.material.emissive.set('#10b981');
-      this.btnPlayMesh.material.emissiveIntensity = 0.4;
-    }
-  },
+      this.flashHardwareButton(this.btnBpmMesh, 0.4);
+      this.updateScreenDisplay();
+      this.updateHudTelemetry();
 
-  /**
-   * Navegación espacial 3D de regreso al Estudio de Producción (Escena 1)
-   */
-  navigateBackToStudio: function () {
-    try {
-      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtxClass) {
-        const ctx = new AudioCtxClass();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(660, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(330, ctx.currentTime + 0.08);
-        gain.gain.setValueAtTime(0.12, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.1);
+      if (this.isSequencerRunning) {
+        clearInterval(this.timerId);
+        const stepIntervalMs = (60 / this.data.bpm) * 1000;
+        this.timerId = setInterval(this.onTick, stepIntervalMs);
       }
-    } catch (e) {}
+    },
 
-    // Notificación al marco padre si está embebido en index.html
-    if (window.parent && window.parent !== window) {
-      try {
-        if (typeof window.parent.cambiarEscena === 'function') {
-          window.parent.cambiarEscena(1);
-          return;
+    clearPattern: function () {
+      const idleState = window.PAD_STATE ? window.PAD_STATE.IDLE : 'INACTIVO';
+
+      for (let r = 0; r < SEQUENCER_CONFIG.ROW_COUNT; r++) {
+        for (let c = 0; c < SEQUENCER_CONFIG.COL_COUNT; c++) {
+          this.patterns[this.editBar][r][c] = false;
         }
-      } catch (e) {}
-      window.parent.postMessage({ action: 'cambiarEscena', escena: 1 }, '*');
-    }
-    window.location.href = 'escena-estudio.html';
-  },
+      }
 
-  remove: function () {
-    if (this.timerId) {
-      clearInterval(this.timerId);
+      this.padMatrix.forEach((pad) => pad.setState(idleState));
+      this.flashHardwareButton(this.btnClearMesh, 0.4);
+      this.updateScreenDisplay();
+      this.updateHudTelemetry();
+      window.DrumLabAudio?.playUiTone(320, 160, 0.08, 0.15);
+    },
+
+    remove: function () {
+      if (this.timerId) {
+        clearInterval(this.timerId);
+        this.timerId = null;
+      }
+
+      window.removeEventListener('keydown', this.onKeyDown);
+      window.removeEventListener('message', this.onWindowMessage);
+
+      this.cleanupCallbacks.forEach((fn) => fn());
+      this.cleanupCallbacks = [];
+
+      this.padMatrix.forEach((pad) => pad.dispose?.());
+      this.screenTexture?.dispose();
     }
-    window.removeEventListener('keydown', this.onKeyDown);
-  }
-});
+  });
+})();

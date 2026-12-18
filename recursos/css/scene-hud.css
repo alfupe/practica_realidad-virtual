@@ -1,0 +1,379 @@
+/* ==========================================================================
+   DrumLab VR — Estilos Compartidos del HUD de Escenas WebXR (scene-hud.css)
+   Usado por escena-estudio.html y escena-secuenciador.html
+   ========================================================================== */
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #0e0e11;
+  font-family: "Outfit", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Barra superior HUD minimalista (despeja el área del controlador 3D) */
+.hud-topbar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 200;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+
+/* Variante para Escena 1: solo visible en pantalla completa, visor expandido o modo directo */
+.hud-topbar--studio {
+  display: none;
+  justify-content: flex-end;
+}
+
+.hud-topbar--studio.is-visible {
+  display: flex;
+}
+
+.hud-topbar__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+/* Botones táctiles del HUD (mínimo 44px WCAG 2.1) */
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: rgba(20, 20, 24, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid #27272f;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  color: #f4f4f5;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+  text-decoration: none;
+}
+
+.hud-btn:hover {
+  background: rgba(30, 30, 37, 0.96);
+  border-color: #e07a22;
+  color: #ffffff;
+}
+
+.hud-btn:focus-visible {
+  outline: 2px solid #e07a22;
+  outline-offset: 2px;
+}
+
+.hud-btn:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+.hud-btn--accent {
+  border-color: rgba(224, 122, 34, 0.45);
+  color: #f09545;
+  font-weight: 600;
+}
+
+.hud-btn--mode {
+  border-color: rgba(224, 122, 34, 0.45);
+  color: #f09545;
+}
+
+.hud-btn--mode.mode-free {
+  border-color: #e07a22;
+  background: rgba(224, 122, 34, 0.22);
+  color: #f7b377;
+}
+
+.hud-btn kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  background: #1e1e25;
+  border: 1px solid #3a3a46;
+  border-radius: 3px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: #f4f4f5;
+}
+
+/* Modal de ayuda y leyenda del Secuenciador 4x4 */
+.hud-modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 10, 13, 0.8);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.hud-modal-backdrop.is-open {
+  display: flex;
+  animation: hudModalFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes hudModalFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.hud-modal {
+  width: 100%;
+  max-width: 720px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #141418;
+  border: 1px solid #3a3a46;
+  border-radius: 10px;
+  padding: 20px 24px;
+  color: #f4f4f5;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 20px 50px rgba(0, 0, 0, 0.78);
+  pointer-events: auto;
+}
+
+.hud-keymap-box {
+  background: #0a0a0d;
+  border: 1px solid #27272f;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 4px;
+}
+
+.hud-keymap-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hud-modal__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #27272f;
+}
+
+.hud-modal__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f09545;
+  letter-spacing: -0.01em;
+}
+
+.hud-modal__close-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #a1a1aa;
+  font-size: 22px;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 4px;
+  line-height: 1;
+}
+
+.hud-modal__close-icon:hover {
+  color: #ffffff;
+  background: #1e1e25;
+  border-color: #27272f;
+}
+
+.hud-modal__close-icon:focus-visible {
+  outline: 2px solid #e07a22;
+  outline-offset: 2px;
+}
+
+.hud-modal__section {
+  margin-bottom: 16px;
+}
+
+.hud-modal__section--last {
+  margin-bottom: 0;
+}
+
+.hud-modal__section-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #a1a1aa;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin: 0 0 8px;
+}
+
+.hud-modal__notes {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #a1a1aa;
+}
+
+.hud-voice-grid {
+  display: grid;
+  gap: 6px;
+}
+
+.hud-voice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: #1e1e25;
+  border: 1px solid #27272f;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.hud-voice-row__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.hud-voice-row__badge {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.hud-voice-row__badge--crash {
+  background: #f59e0b;
+}
+
+.hud-voice-row__badge--hihat {
+  background: #22c55e;
+}
+
+.hud-voice-row__badge--snare {
+  background: #38bdf8;
+}
+
+.hud-voice-row__badge--kick {
+  background: #ec4899;
+}
+
+.hud-voice-row__keys {
+  display: flex;
+  gap: 4px;
+}
+
+.hud-voice-row__keys kbd,
+.hud-controls-list kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  background: #141418;
+  border: 1px solid #3a3a46;
+  border-radius: 3px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+  color: #f4f4f5;
+  box-shadow: 0 1px 0 #0a0a0d;
+}
+
+.hud-controls-list {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud-controls-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #1e1e25;
+  border: 1px solid #27272f;
+  border-radius: 4px;
+  color: #f4f4f5;
+}
+
+.hud-modal__close-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  margin-top: 14px;
+  background: #e07a22;
+  border: 1px solid #eb8c38;
+  border-radius: 6px;
+  color: #141418;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.hud-modal__close-btn:hover {
+  background: #eb8c38;
+}
+
+.hud-modal__close-btn:focus-visible {
+  outline: 2px solid #f4f4f5;
+  outline-offset: 2px;
+}
+
+.hud-modal__close-btn:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-btn,
+  .hud-modal__close-btn,
+  .hud-modal-backdrop.is-open {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .hud-topbar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+  }
+
+  .hud-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .hud-btn kbd {
+    display: none;
+  }
+}

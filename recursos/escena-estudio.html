@@ -7,730 +7,50 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23141418'/%3E%3Crect x='5' y='5' width='9' height='9' rx='2' fill='%23e07a22'/%3E%3Crect x='18' y='5' width='9' height='9' rx='2' fill='%2322c55e'/%3E%3Crect x='5' y='18' width='9' height='9' rx='2' fill='%2338bdf8'/%3E%3Crect x='18' y='18' width='9' height='9' rx='2' fill='%23ec4899'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/scene-hud.css?v=4.1">
+
   <!-- Framework WebXR A-Frame 1.6.0 Oficial -->
   <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
 
-  <!-- Componentes A-Frame registrados en <head> -->
-  <script>
-    AFRAME.registerComponent('maschine-studio-model', {
-      init: function () {
-        const applyFiltering = () => {
-          const rootMesh = this.el.getObject3D('mesh');
-          if (!rootMesh) return;
-          const realMeshes = new Set(['Object_6', 'Object_8', 'Object_10', 'Object_12', 'Object_14']);
-          rootMesh.traverse((child) => {
-            if (child.isMesh) {
-              if (!realMeshes.has(child.name)) {
-                child.visible = false;
-              } else {
-                child.visible = true;
-                if (child.material) {
-                  child.material.side = THREE.DoubleSide;
-                }
-              }
-            }
-          });
-          rootMesh.position.set(0, -3.835, 0.636);
-        };
-
-        if (this.el.getObject3D('mesh')) {
-          applyFiltering();
-        } else {
-          this.el.addEventListener('model-loaded', applyFiltering);
-        }
-      }
-    });
-
-    AFRAME.registerComponent('daw-screen-ui', {
-      init: function () {
-        this.canvas = document.createElement('canvas');
-        this.canvas.width = 1024;
-        this.canvas.height = 560;
-        this.ctx = this.canvas.getContext('2d');
-        this.texture = new THREE.CanvasTexture(this.canvas);
-        this.texture.anisotropy = 4;
-        this.isHovered = false;
-
-        this.applyTexture = () => {
-          const mesh = this.el.getObject3D('mesh');
-          if (!mesh) return;
-          mesh.material = new THREE.MeshBasicMaterial({
-            map: this.texture,
-            side: THREE.DoubleSide
-          });
-          this.draw();
-        };
-
-        if (this.el.getObject3D('mesh')) {
-          this.applyTexture();
-        } else {
-          this.el.addEventListener('object3dset', this.applyTexture);
-        }
-
-        this.el.addEventListener('mouseenter', () => {
-          this.isHovered = true;
-          this.draw();
-        });
-        this.el.addEventListener('mouseleave', () => {
-          this.isHovered = false;
-          this.draw();
-        });
-      },
-
-      drawRoundedRect: function (ctx, x, y, w, h, r) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-      },
-
-      draw: function () {
-        const ctx = this.ctx;
-        const W = this.canvas.width;
-        const H = this.canvas.height;
-
-        // Fondo de interfaz DAW oscura de alta densidad (paleta Zinc/Grafito + Ámbar)
-        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-        bgGrad.addColorStop(0, '#141418');
-        bgGrad.addColorStop(1, '#0a0a0d');
-        ctx.fillStyle = bgGrad;
-        ctx.fillRect(0, 0, W, H);
-
-        // Barra superior del DAW
-        ctx.fillStyle = '#0e0e11';
-        ctx.fillRect(0, 0, W, 64);
-        ctx.strokeStyle = '#27272f';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, 64);
-        ctx.lineTo(W, 64);
-        ctx.stroke();
-
-        // LED de estado y título del proyecto
-        ctx.fillStyle = '#10b981';
-        ctx.beginPath();
-        ctx.arc(36, 32, 6, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#f4f4f5';
-        ctx.font = 'bold 22px "Outfit", system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('DRUMLAB VR', 56, 32);
-
-        ctx.fillStyle = '#92929c';
-        ctx.font = '600 18px "JetBrains Mono", monospace';
-        ctx.fillText('// STUDIO WORKSPACE', 208, 33);
-
-        // Pastillas de telemetría a la derecha de la cabecera DAW
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#f09545';
-        ctx.font = 'bold 18px "JetBrains Mono", monospace';
-        ctx.fillText('120 BPM  ·  4/4  ·  4 BARS', W - 32, 32);
-
-        // Pistas rítmicas visuales (vista previa estilizada de las 4 voces)
-        const tracks = [
-          { name: '01 CRASH',  color: '#f59e0b', hits: [1, 0, 0, 0, 0, 0, 0, 0] },
-          { name: '02 HI-HAT', color: '#22c55e', hits: [1, 1, 1, 1, 1, 1, 1, 1] },
-          { name: '03 SNARE',  color: '#38bdf8', hits: [0, 0, 1, 0, 0, 0, 1, 0] },
-          { name: '04 KICK',   color: '#ec4899', hits: [1, 0, 0, 1, 1, 0, 0, 0] }
-        ];
-
-        const gridX = 44;
-        const gridY = 98;
-        const labelW = 148;
-        const cellW = (W - 88 - labelW - 56) / 8;
-        const rowH = 48;
-
-        tracks.forEach((tr, rIdx) => {
-          const y = gridY + rIdx * (rowH + 10);
-
-          // Etiqueta de pista
-          this.drawRoundedRect(ctx, gridX, y, labelW, rowH, 6);
-          ctx.fillStyle = '#141418';
-          ctx.fill();
-          ctx.strokeStyle = '#27272f';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          ctx.fillStyle = tr.color;
-          ctx.fillRect(gridX + 6, y + 10, 4, rowH - 20);
-
-          ctx.fillStyle = '#f4f4f5';
-          ctx.font = 'bold 16px "JetBrains Mono", monospace';
-          ctx.textAlign = 'left';
-          ctx.fillText(tr.name, gridX + 20, y + rowH / 2 + 1);
-
-          // Celdas de pasos
-          tr.hits.forEach((hit, cIdx) => {
-            const cx = gridX + labelW + 14 + cIdx * (cellW + 6);
-            this.drawRoundedRect(ctx, cx, y, cellW, rowH, 6);
-            if (hit) {
-              ctx.fillStyle = tr.color + '33';
-              ctx.fill();
-              ctx.strokeStyle = tr.color;
-              ctx.lineWidth = 1.5;
-              ctx.stroke();
-            } else {
-              ctx.fillStyle = '#0a0a0d';
-              ctx.fill();
-              ctx.strokeStyle = '#27272f';
-              ctx.lineWidth = 1;
-              ctx.stroke();
-            }
-          });
-        });
-
-        // Botón principal integrado (hardware/DAW launch bar)
-        const btnW = 540;
-        const btnH = 86;
-        const btnX = (W - btnW) / 2;
-        const btnY = H - btnH - 42;
-
-        this.drawRoundedRect(ctx, btnX, btnY, btnW, btnH, 12);
-        const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX + btnW, btnY + btnH);
-        if (this.isHovered) {
-          btnGrad.addColorStop(0, '#e07a22');
-          btnGrad.addColorStop(1, '#c26114');
-        } else {
-          btnGrad.addColorStop(0, '#1e1e25');
-          btnGrad.addColorStop(1, '#141418');
-        }
-        ctx.fillStyle = btnGrad;
-        ctx.fill();
-
-        ctx.strokeStyle = this.isHovered ? '#f7b377' : '#e07a22';
-        ctx.lineWidth = this.isHovered ? 3 : 2;
-        ctx.stroke();
-
-        // Texto principal del botón
-        ctx.textAlign = 'center';
-        ctx.fillStyle = this.isHovered ? '#141418' : '#f4f4f5';
-        ctx.font = 'bold 24px "Outfit", system-ui, -apple-system, sans-serif';
-        ctx.fillText('ABRIR SECUENCIADOR 4×4  ›', W / 2, btnY + 33);
-
-        ctx.fillStyle = this.isHovered ? '#1e1e25' : '#a1a1aa';
-        ctx.font = '500 15px "Outfit", system-ui, -apple-system, sans-serif';
-        ctx.fillText('Haz clic aquí o pulsa directamente sobre la Maschine MK3', W / 2, btnY + 61);
-
-        this.texture.needsUpdate = true;
-      }
-    });
-
-    AFRAME.registerComponent('studio-navigator', {
-      schema: {
-        targetUrl: { type: 'string', default: 'escena-secuenciador.html' }
-      },
-
-      init: function () {
-        const el = this.el;
-        const targetUrl = this.data.targetUrl;
-
-        let isNavigating = false;
-        this.navigate = (evt) => {
-          if (evt && evt.stopPropagation) evt.stopPropagation();
-          if (isNavigating) return;
-          isNavigating = true;
-          setTimeout(() => { isNavigating = false; }, 500);
-
-          // Feedback sonoro sutil con Web Audio API
-          try {
-            const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtxClass) {
-              const ctx = new AudioCtxClass();
-              const osc = ctx.createOscillator();
-              const gain = ctx.createGain();
-              osc.type = 'sine';
-              osc.frequency.setValueAtTime(440, ctx.currentTime);
-              osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.08);
-              gain.gain.setValueAtTime(0.12, ctx.currentTime);
-              gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
-              osc.connect(gain);
-              gain.connect(ctx.destination);
-              osc.start();
-              osc.stop(ctx.currentTime + 0.1);
-            }
-          } catch (err) {}
-
-          // Notificación al marco padre si está embebido en index.html
-          if (window.parent && window.parent !== window) {
-            try {
-              if (typeof window.parent.cambiarEscena === 'function') {
-                window.parent.cambiarEscena(2);
-                return;
-              }
-            } catch (err) {}
-            try {
-              window.parent.postMessage({ action: 'cambiarEscena', escena: 2 }, '*');
-            } catch (err) {}
-            return;
-          }
-
-          window.location.href = targetUrl;
-        };
-
-        el.addEventListener('click', this.navigate);
-        el.addEventListener('touchend', this.navigate);
-
-        el.addEventListener('mouseenter', () => {
-          document.body.style.cursor = 'pointer';
-        });
-
-        el.addEventListener('mouseleave', () => {
-          document.body.style.cursor = 'default';
-        });
-      }
-    });
-
-    AFRAME.registerComponent('video-monitor-screen', {
-      schema: {
-        videoId: { type: 'string', default: '' },
-        title: { type: 'string', default: '' },
-        tag: { type: 'string', default: 'VÍDEO OFICIAL' },
-        thumbSrc: { type: 'string', default: '' }
-      },
-
-      init: function () {
-        this.canvas = document.createElement('canvas');
-        this.canvas.width = 640;
-        this.canvas.height = 360;
-        this.ctx = this.canvas.getContext('2d');
-        this.texture = new THREE.CanvasTexture(this.canvas);
-        this.texture.anisotropy = 4;
-        this.isHovered = false;
-
-        this.thumbImg = new Image();
-        this.thumbLoaded = false;
-        this.thumbImg.onload = () => {
-          this.thumbLoaded = true;
-          this.draw();
-        };
-        if (this.data.thumbSrc) {
-          this.thumbImg.src = this.data.thumbSrc;
-        }
-
-        this.applyTexture = () => {
-          const mesh = this.el.getObject3D('mesh');
-          if (!mesh) return;
-          mesh.material = new THREE.MeshBasicMaterial({
-            map: this.texture,
-            side: THREE.DoubleSide
-          });
-          this.draw();
-        };
-
-        if (this.el.getObject3D('mesh')) {
-          this.applyTexture();
-        } else {
-          this.el.addEventListener('object3dset', this.applyTexture);
-        }
-
-        this.openVideo = () => {
-          const msg = {
-            type: 'drumlab:open-video',
-            videoId: this.data.videoId,
-            title: this.data.title
-          };
-          window.postMessage(msg, '*');
-          if (window.parent && window.parent !== window) {
-            window.parent.postMessage(msg, '*');
-          }
-        };
-
-        this.el.addEventListener('click', (e) => {
-          if (e && e.stopPropagation) e.stopPropagation();
-          this.openVideo();
-        });
-
-        this.el.addEventListener('mouseenter', () => {
-          this.isHovered = true;
-          document.body.style.cursor = 'pointer';
-          this.draw();
-        });
-
-        this.el.addEventListener('mouseleave', () => {
-          this.isHovered = false;
-          document.body.style.cursor = 'default';
-          this.draw();
-        });
-
-        this.draw();
-      },
-
-      draw: function () {
-        const ctx = this.ctx;
-        const W = this.canvas.width;
-        const H = this.canvas.height;
-
-        ctx.fillStyle = '#050914';
-        ctx.fillRect(0, 0, W, H);
-
-        if (this.thumbLoaded) {
-          ctx.drawImage(this.thumbImg, 0, 0, W, H);
-          const overlay = ctx.createLinearGradient(0, 0, 0, H);
-          overlay.addColorStop(0, 'rgba(5, 9, 20, 0.45)');
-          overlay.addColorStop(0.65, 'rgba(5, 9, 20, 0.35)');
-          overlay.addColorStop(1, 'rgba(5, 9, 20, 0.92)');
-          ctx.fillStyle = overlay;
-          ctx.fillRect(0, 0, W, H);
-        }
-
-        ctx.strokeStyle = this.isHovered ? '#38bdf8' : 'rgba(255, 255, 255, 0.22)';
-        ctx.lineWidth = this.isHovered ? 8 : 4;
-        ctx.strokeRect(4, 4, W - 8, H - 8);
-
-        ctx.fillStyle = this.isHovered ? '#38bdf8' : '#e2e8f0';
-        ctx.font = 'bold 15px monospace';
-        ctx.textAlign = 'left';
-        ctx.fillText(`▶ ${this.data.tag}`, 20, 32);
-
-        const cx = W / 2;
-        const cy = H / 2 - 8;
-        const btnR = this.isHovered ? 38 : 32;
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, btnR + 8, 0, Math.PI * 2);
-        ctx.fillStyle = this.isHovered ? 'rgba(56, 189, 248, 0.45)' : 'rgba(0, 0, 0, 0.4)';
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(cx, cy, btnR, 0, Math.PI * 2);
-        ctx.fillStyle = this.isHovered ? '#0284c7' : 'rgba(15, 23, 42, 0.88)';
-        ctx.fill();
-        ctx.strokeStyle = this.isHovered ? '#38bdf8' : '#ffffff';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        ctx.beginPath();
-        const triSize = this.isHovered ? 16 : 13;
-        ctx.moveTo(cx - triSize * 0.6, cy - triSize);
-        ctx.lineTo(cx + triSize * 1.1, cy);
-        ctx.lineTo(cx - triSize * 0.6, cy + triSize);
-        ctx.closePath();
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(this.data.title, W / 2, H - 42);
-
-        ctx.fillStyle = this.isHovered ? '#7dd3fc' : '#94a3b8';
-        ctx.font = '14px system-ui, -apple-system, sans-serif';
-        ctx.fillText(this.isHovered ? 'Clic para reproducir en pantalla completa ›' : 'Pulsa para ver demostración oficial', W / 2, H - 18);
-
-        this.texture.needsUpdate = true;
-      }
-    });
-
-    AFRAME.registerComponent('studio-stand-ui', {
-      init: function () {
-        this.canvas = document.createElement('canvas');
-        this.canvas.width = 512;
-        this.canvas.height = 640;
-        this.ctx = this.canvas.getContext('2d');
-        this.texture = new THREE.CanvasTexture(this.canvas);
-        this.texture.anisotropy = 4;
-        this.hoveredIndex = -1;
-
-        this.buttons = [
-          {
-            id: 'web',
-            title: 'WEB OFICIAL MASCHINE',
-            sub: 'Especificaciones y hardware NI ↗',
-            color: '#0284c7',
-            action: () => {
-              window.open('https://www.native-instruments.com/es/products/maschine/production-systems/maschine/', '_blank', 'noopener,noreferrer');
-            }
-          },
-          {
-            id: 'guide',
-            title: 'GUÍA RÍTMICA 4/4',
-            sub: 'Didáctica del compás cuaternario ›',
-            color: '#10b981',
-            action: () => {
-              const targetUrl = new URL('guia-ritmica.html', window.location.href).href;
-              if (window.parent && window.parent !== window) {
-                try {
-                  window.parent.location.href = targetUrl;
-                  return;
-                } catch (e) {}
-              }
-              window.location.href = targetUrl;
-            }
-          },
-          {
-            id: 'sequencer',
-            title: 'PROBAR SECUENCIADOR',
-            sub: 'Entrar al plano operativo 4x4 ›',
-            color: '#f59e0b',
-            action: () => {
-              if (typeof window.triggerNavigationGlobal === 'function') {
-                window.triggerNavigationGlobal();
-              } else {
-                window.location.href = 'escena-secuenciador.html';
-              }
-            }
-          }
-        ];
-
-        this.applyTexture = () => {
-          const mesh = this.el.getObject3D('mesh');
-          if (!mesh) return;
-          mesh.material = new THREE.MeshBasicMaterial({
-            map: this.texture,
-            side: THREE.DoubleSide
-          });
-          this.draw();
-        };
-
-        if (this.el.getObject3D('mesh')) {
-          this.applyTexture();
-        } else {
-          this.el.addEventListener('object3dset', this.applyTexture);
-        }
-
-        this.getButtonIndexFromUV = (uv) => {
-          if (!uv) return -1;
-          const canvasY = (1 - uv.y) * 640;
-          if (canvasY >= 130 && canvasY <= 250) return 0;
-          if (canvasY >= 270 && canvasY <= 390) return 1;
-          if (canvasY >= 410 && canvasY <= 530) return 2;
-          return -1;
-        };
-
-        this.setHoveredIndex = (idx) => {
-          if (this.hoveredIndex === idx) return;
-          this.hoveredIndex = idx;
-          this.draw();
-        };
-
-        this.handleClick = (uv) => {
-          const idx = this.getButtonIndexFromUV(uv);
-          if (idx >= 0 && this.buttons[idx]) {
-            this.buttons[idx].action();
-          }
-        };
-
-        this.el.addEventListener('click', (evt) => {
-          const uv = evt.detail?.intersection?.uv;
-          this.handleClick(uv);
-        });
-
-        this.el.addEventListener('mouseleave', () => {
-          this.setHoveredIndex(-1);
-        });
-
-        this.draw();
-      },
-
-      drawRoundedRect: function (ctx, x, y, w, h, r) {
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-      },
-
-      draw: function () {
-        const ctx = this.ctx;
-        const W = this.canvas.width;
-        const H = this.canvas.height;
-
-        ctx.fillStyle = '#0b1120';
-        ctx.fillRect(0, 0, W, H);
-
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(0, 0, W, 100);
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(2, 2, W - 4, H - 4);
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = 'bold 24px system-ui, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('RECURSOS & ENLACES', W / 2, 45);
-
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '600 15px monospace';
-        ctx.fillText('MASCHINE MK3 · ECOSYSTEM', W / 2, 75);
-
-        const btnYCoords = [135, 275, 415];
-        const btnH = 115;
-        const btnW = W - 40;
-        const btnX = 20;
-
-        this.buttons.forEach((btn, idx) => {
-          const y = btnYCoords[idx];
-          const isHover = (this.hoveredIndex === idx);
-
-          this.drawRoundedRect(ctx, btnX, y, btnW, btnH, 12);
-          ctx.fillStyle = isHover ? 'rgba(30, 41, 59, 0.95)' : 'rgba(15, 23, 42, 0.85)';
-          ctx.fill();
-
-          ctx.strokeStyle = isHover ? btn.color : 'rgba(255, 255, 255, 0.15)';
-          ctx.lineWidth = isHover ? 3 : 1.5;
-          ctx.stroke();
-
-          ctx.fillStyle = btn.color;
-          this.drawRoundedRect(ctx, btnX + 4, y + 8, 8, btnH - 16, 4);
-          ctx.fill();
-
-          ctx.fillStyle = isHover ? '#ffffff' : '#f1f5f9';
-          ctx.font = 'bold 20px system-ui, -apple-system, sans-serif';
-          ctx.textAlign = 'left';
-          ctx.fillText(btn.title, btnX + 26, y + 48);
-
-          ctx.fillStyle = isHover ? '#cbd5e1' : '#94a3b8';
-          ctx.font = '14px system-ui, -apple-system, sans-serif';
-          ctx.fillText(btn.sub, btnX + 26, y + 82);
-        });
-
-        ctx.fillStyle = '#64748b';
-        ctx.font = '500 14px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText('• WebXR Native Instruments •', W / 2, H - 25);
-
-        this.texture.needsUpdate = true;
-      }
-    });
-  </script>
-
-  <style>
-    html, body {
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background-color: #0e0e11;
-      font-family: "Outfit", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
-    
-    /* Barra superior HUD minimalista (solo visible en pantalla completa o modo directo) */
-    .hud-topbar {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 12px;
-      z-index: 200;
-      display: none;
-      justify-content: flex-end;
-      align-items: center;
-      pointer-events: none;
-    }
-    .hud-topbar.is-visible {
-      display: flex;
-    }
-    .hud-topbar__group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      pointer-events: auto;
-    }
-    .hud-badge-title {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 12px;
-      background: rgba(20, 20, 24, 0.9);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid #27272f;
-      border-radius: 6px;
-      color: #f4f4f5;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.03em;
-    }
-    .hud-badge-title__dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: #10b981;
-    }
-    .hud-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: 44px;
-      padding: 8px 14px;
-      background: rgba(20, 20, 24, 0.9);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(224, 122, 34, 0.45);
-      border-radius: 6px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      color: #f09545;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      font-family: inherit;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
-      text-decoration: none;
-    }
-    .hud-btn:hover {
-      background: rgba(30, 30, 37, 0.96);
-      border-color: #e07a22;
-      color: #f4f4f5;
-    }
-    .hud-btn:focus-visible {
-      outline: 2px solid #e07a22;
-      outline-offset: 2px;
-    }
-    .hud-btn:active {
-      transform: translateY(1px) scale(0.98);
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .hud-btn {
-        transition: none;
-      }
-    }
-  </style>
+  <!-- Módulos de utilidades compartidas y lógica de la Escena 1 -->
+  <script src="js/scene-shared.js?v=4.1"></script>
+  <script src="js/studio-scene.js?v=4.1"></script>
 </head>
 <body>
-  <!-- Barra superior HUD minimalista (visible solo en pantalla completa o acceso directo) -->
-  <header id="studioHudTopbar" class="hud-topbar" role="banner">
+  <!-- Barra superior HUD minimalista (visible solo en pantalla completa, visor expandido o acceso directo) -->
+  <header id="studioHudTopbar" class="hud-topbar hud-topbar--studio" role="banner">
     <div class="hud-topbar__group">
-      <button id="btnHudEnter" class="hud-btn" type="button" title="Entrar al Secuenciador 4x4 (Escena 2)">
+      <button id="btnHudEnter" class="hud-btn hud-btn--accent" type="button" title="Entrar al Secuenciador 4x4 (Escena 2)">
         <span>Secuenciador 4×4</span> &rsaquo;
       </button>
     </div>
   </header>
 
-  <a-scene 
+  <a-scene
     keyboard-shortcuts="enterVR: false"
     loading-screen="dotsColor: #e07a22; backgroundColor: #0e0e11"
     renderer="antialias: true; colorManagement: true"
     vr-mode-ui="enabled: true">
-    
+
     <!-- Gestor de Assets -->
     <a-assets timeout="6000">
-      <img id="studio-neon-pano" src="assets/textures/studio_neon_360.jpg">
+      <img id="studio-neon-pano" src="assets/textures/studio_neon_360.jpg" alt="">
       <a-asset-item id="drumpad-model" src="assets/models/maschine_native_instruments.glb"></a-asset-item>
     </a-assets>
 
     <!-- Entorno 360° Equirrectangular: Neon Photostudio (Sergej Majboroda / Poly Haven, CC0) -->
-    <!-- Ambiente oscuro de estudio con pared acústica negra mate, neones LED y suelo de madera despejado -->
     <a-sky src="#studio-neon-pano" rotation="0 -90 0" color="#d4d4d8"></a-sky>
 
-    <!-- Iluminación del estudio equilibrada para entorno oscuro profesional -->
+    <!-- Iluminación equilibrada del estudio -->
     <a-light type="ambient" color="#cbd5e1" intensity="1.05"></a-light>
     <a-light type="directional" color="#ffffff" intensity="1.35" position="2 4 2" target="#desk"></a-light>
     <a-light type="point" color="#93c5fd" intensity="0.7" distance="5" position="0 2.0 -0.2"></a-light>
 
-    <!-- Mesa Central de Trabajo (Estilo Consola de Estudio Profesional) -->
-    <!-- Apoyada sólidamente sobre el suelo de madera -->
+    <!-- Mesa Central de Trabajo (Consola de Estudio) -->
     <a-entity id="desk" position="0 0.02 -0.05">
-      <!-- Tablero Principal en grafito satinado -->
+      <!-- Tablero principal y patas metálicas -->
       <a-box position="0 0.88 -0.2" width="2.4" height="0.08" depth="1.2" color="#18181b" roughness="0.4" metalness="0.2"></a-box>
-      <!-- Patas de soporte -->
       <a-cylinder position="-1.05 0.44 0.25" radius="0.035" height="0.88" color="#09090b" metalness="0.8"></a-cylinder>
       <a-cylinder position="1.05 0.44 0.25" radius="0.035" height="0.88" color="#09090b" metalness="0.8"></a-cylinder>
       <a-cylinder position="-1.05 0.44 -0.65" radius="0.035" height="0.88" color="#09090b" metalness="0.8"></a-cylinder>
@@ -749,31 +69,26 @@
         <a-cylinder position="0 0.11 0.14" rotation="90 0 0" radius="0.035" height="0.02" color="#71717a"></a-cylinder>
       </a-entity>
 
-      <!-- Pantalla / Monitor Frontal del DAW (Interfaz HiDPI CanvasTexture) -->
+      <!-- Monitor Frontal del DAW (Interfaz HiDPI CanvasTexture) -->
       <a-entity position="0 1.35 -0.65">
-        <!-- Chasis y bisel del monitor -->
         <a-box width="1.16" height="0.66" depth="0.04" color="#09090b" roughness="0.5" metalness="0.5"></a-box>
-        
-        <!-- Pantalla interactiva DAW renderizada en Canvas HiDPI 1024x560 -->
-        <a-plane 
+        <a-plane
           id="daw-screen"
           class="interactable"
           studio-navigator
           daw-screen-ui
-          position="0 0 0.025" 
-          width="1.10" 
+          position="0 0 0.025"
+          width="1.10"
           height="0.60">
         </a-plane>
-
-        <!-- Soporte ergonómico del monitor -->
         <a-box position="0 -0.34 0" width="0.08" height="0.18" depth="0.06" color="#27272a" roughness="0.5" metalness="0.6"></a-box>
         <a-box position="0 -0.42 0.05" width="0.32" height="0.02" depth="0.22" color="#27272a" roughness="0.5" metalness="0.6"></a-box>
       </a-entity>
 
-      <!-- Monitor de Vídeo Izquierdo: Maschine MK3 Masterclass y Flujo de Trabajo -->
+      <!-- Monitor de Vídeo Izquierdo: Maschine MK3 Masterclass -->
       <a-entity position="-0.60 1.30 -0.56" rotation="0 18 0">
         <a-box width="0.46" height="0.29" depth="0.025" color="#090d16" roughness="0.5" metalness="0.5"></a-box>
-        <a-plane 
+        <a-plane
           id="video-monitor-left"
           class="interactable"
           video-monitor-screen="videoId: prEuh1P6-JM; title: Masterclass Oficial Maschine; tag: WORKFLOW &amp; SETUP; thumbSrc: assets/textures/video_thumb_overview.jpg"
@@ -785,10 +100,10 @@
         <a-cylinder position="0 -0.28 0" radius="0.06" height="0.015" color="#18181b" metalness="0.7"></a-cylinder>
       </a-entity>
 
-      <!-- Monitor de Vídeo Derecho: Demostración de Beatmaking y Performance -->
+      <!-- Monitor de Vídeo Derecho: Beatmaking y Live Performance -->
       <a-entity position="0.60 1.30 -0.56" rotation="0 -18 0">
         <a-box width="0.46" height="0.29" depth="0.025" color="#090d16" roughness="0.5" metalness="0.5"></a-box>
-        <a-plane 
+        <a-plane
           id="video-monitor-right"
           class="interactable"
           video-monitor-screen="videoId: YTCVW9wS-Qk; title: Beatmaking y Live Performance; tag: DEMO EN DIRECTO; thumbSrc: assets/textures/video_thumb_performance.jpg"
@@ -800,7 +115,7 @@
         <a-cylinder position="0 -0.28 0" radius="0.06" height="0.015" color="#18181b" metalness="0.7"></a-cylinder>
       </a-entity>
 
-      <!-- Atril / Consola de Enlaces y Recursos (Lateral derecho de la mesa) -->
+      <!-- Atril / Consola Lateral de Enlaces y Recursos -->
       <a-entity position="0.86 1.05 -0.02" rotation="-32 -18 0">
         <a-box width="0.34" height="0.42" depth="0.025" color="#0f172a" roughness="0.4" metalness="0.5"></a-box>
         <a-box position="0 0.205 0.005" width="0.34" height="0.01" depth="0.025" color="#38bdf8" material="emissive: #38bdf8; emissiveIntensity: 0.6"></a-box>
@@ -815,271 +130,47 @@
         <a-box position="0 -0.16 -0.05" width="0.20" height="0.06" depth="0.10" color="#1e293b" metalness="0.6"></a-box>
       </a-entity>
 
-      <!-- ================================================================
-           MODELO 3D OFICIAL: Maschine Native Instruments (jmccopus, CC BY 4.0)
-           Orientado hacia el usuario sobre la mesa de trabajo
-           ================================================================ -->
-      <a-entity 
+      <!-- Modelo 3D Maschine Native Instruments (jmccopus, CC BY 4.0) -->
+      <a-entity
         id="studio-drumpad"
         position="0 0.99 -0.15"
         rotation="-72 0 0"
         scale="0.16 0.16 0.16">
-        
-        <!-- Modelo 3D GLTF oficial -->
-        <a-gltf-model 
+        <a-gltf-model
           id="drumpad-gltf-node"
           maschine-studio-model
           src="#drumpad-model">
         </a-gltf-model>
-
-        <!-- Hitbox interactiva que cubre el drum pad para selección directa -->
-        <a-box 
+        <a-box
           id="drumpad-hitbox"
           class="interactable"
           studio-navigator
-          position="0 0 0" 
-          width="4.8" 
-          height="3.2" 
-          depth="0.8" 
+          position="0 0 0"
+          width="4.8"
+          height="3.2"
+          depth="0.8"
           material="opacity: 0; transparent: true">
         </a-box>
       </a-entity>
     </a-entity>
 
-    <!-- Sujeto Virtual: Cámara ergonómica estable y controles WebXR -->
-    <!-- wasd-controls desactivado para no interferir con las teclas del teclado ni salir volando -->
+    <!-- Sujeto Virtual: Cámara ergonómica y controles WebXR -->
     <a-entity id="rig" position="0 0 1.35" rotation="-16 0 0">
-      <a-camera 
-        id="camera" 
+      <a-camera
+        id="camera"
         position="0 1.35 0"
-        look-controls="pointerLockEnabled: false" 
+        look-controls="pointerLockEnabled: false"
         wasd-controls="enabled: false">
-        <!-- Raycaster de ratón y pantalla táctil -->
-        <a-entity 
+        <a-entity
           id="mouse-raycaster"
           cursor="rayOrigin: mouse"
           raycaster="objects: .interactable; interval: 30">
         </a-entity>
       </a-camera>
 
-      <!-- Controles WebXR para cascos de Realidad Virtual -->
       <a-entity laser-controls="hand: right" raycaster="objects: .interactable; interval: 30; lineColor: #38bdf8; lineOpacity: 0.8"></a-entity>
       <a-entity laser-controls="hand: left" raycaster="objects: .interactable; interval: 30; lineColor: #38bdf8; lineOpacity: 0.8"></a-entity>
     </a-entity>
   </a-scene>
-
-  <script>
-    const initStudioInteractions = () => {
-      const sceneEl = document.querySelector('a-scene');
-      const raycaster = new THREE.Raycaster();
-      const pointer = new THREE.Vector2();
-
-      let isNavigating = false;
-      const triggerNavigation = () => {
-        if (isNavigating) return;
-        isNavigating = true;
-        setTimeout(() => { isNavigating = false; }, 500);
-
-        if (window.parent && window.parent !== window) {
-          let switched = false;
-          try {
-            if (typeof window.parent.cambiarEscena === 'function') {
-              window.parent.cambiarEscena(2);
-              switched = true;
-            }
-          } catch (err) {}
-          if (!switched) {
-            try {
-              window.parent.postMessage({ action: 'cambiarEscena', escena: 2 }, '*');
-            } catch (err) {}
-          }
-          return;
-        }
-        window.location.href = 'escena-secuenciador.html';
-      };
-
-      window.triggerNavigationGlobal = triggerNavigation;
-
-      // Mostrar botón HUD solo si la escena está en modo directo, pantalla completa o visor expandido (iOS)
-      const studioHudTopbar = document.getElementById('studioHudTopbar');
-      let isParentExpanded = false;
-      const syncStudioHudVisibility = () => {
-        if (!studioHudTopbar) return;
-        const isStandalone = (window.self === window.top);
-        let isParentFullscreen = false;
-        try {
-          isParentFullscreen = Boolean(window.parent?.document?.fullscreenElement);
-        } catch (err) {}
-        const isFullscreen = Boolean(document.fullscreenElement) || isParentFullscreen || isParentExpanded;
-        studioHudTopbar.classList.toggle('is-visible', isStandalone || isFullscreen);
-      };
-      syncStudioHudVisibility();
-      document.addEventListener('fullscreenchange', syncStudioHudVisibility);
-      window.addEventListener('message', (event) => {
-        if (event.data && event.data.type === 'drumlab:expanded-state') {
-          isParentExpanded = Boolean(event.data.expanded);
-          syncStudioHudVisibility();
-        }
-      });
-      try {
-        window.parent?.document?.addEventListener('fullscreenchange', syncStudioHudVisibility);
-      } catch (err) {}
-
-      // En escritorio/móvil sin visor WebXR real, redirigir el botón VR de A-Frame al fullscreen del visor padre
-      let isImmersiveVRSupported = false;
-      if (navigator.xr && typeof navigator.xr.isSessionSupported === 'function') {
-        navigator.xr.isSessionSupported('immersive-vr')
-          .then((supported) => { isImmersiveVRSupported = Boolean(supported); })
-          .catch(() => {});
-      }
-      document.addEventListener('click', (e) => {
-        if (window.parent === window || isImmersiveVRSupported) return;
-        const vrBtn = e.target && e.target.closest ? e.target.closest('.a-enter-vr-button, .a-enter-ar-button') : null;
-        if (!vrBtn) return;
-        e.preventDefault();
-        e.stopPropagation();
-        window.parent.postMessage({ action: 'toggleFullscreen' }, '*');
-      }, true);
-
-      const btnHudEnter = document.getElementById('btnHudEnter');
-      if (btnHudEnter) {
-        const onEnterClick = (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          triggerNavigation();
-        };
-        btnHudEnter.addEventListener('click', onEnterClick);
-        btnHudEnter.addEventListener('touchend', onEnterClick, { passive: false });
-      }
-
-      // Registro de inicio de interacción de puntero para distinguir clics de arrastres
-      let pointerDownPos = null;
-
-      window.addEventListener('pointerdown', (e) => {
-        pointerDownPos = { x: e.clientX, y: e.clientY, time: Date.now() };
-      }, { passive: true });
-
-      // Disparo de navegación 3D únicamente en pointerup (clic completado sin arrastre de cámara)
-      window.addEventListener('pointerup', (e) => {
-        if (!pointerDownPos) return;
-        const dx = e.clientX - pointerDownPos.x;
-        const dy = e.clientY - pointerDownPos.y;
-        const dt = Date.now() - pointerDownPos.time;
-        pointerDownPos = null;
-
-        // Si el usuario arrastró el ratón para rotar la cámara o mantuvo pulsado más de 600ms, no es un clic
-        if (Math.hypot(dx, dy) > 8 || dt > 600) return;
-
-        // Si se pulsó sobre la barra superior HTML, el evento click nativo lo gestiona
-        if (e.target && e.target.closest && e.target.closest('.hud-topbar')) return;
-
-        if (!sceneEl || !sceneEl.camera) return;
-        const canvas = sceneEl.canvas || document.querySelector('canvas');
-        if (!canvas) return;
-        const rect = canvas.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-        if (sceneEl.object3D) sceneEl.object3D.updateMatrixWorld(true);
-        raycaster.setFromCamera(pointer, sceneEl.camera);
-
-        const interactables = [];
-        const dawScreen = document.getElementById('daw-screen');
-        const dawBtn = document.getElementById('daw-screen-btn');
-        const hitbox = document.getElementById('drumpad-hitbox');
-        const videoLeft = document.getElementById('video-monitor-left');
-        const videoRight = document.getElementById('video-monitor-right');
-        const stand = document.getElementById('studio-stand');
-        if (dawScreen && dawScreen.object3D) interactables.push(dawScreen.object3D);
-        if (dawBtn && dawBtn.object3D) interactables.push(dawBtn.object3D);
-        if (hitbox && hitbox.object3D) interactables.push(hitbox.object3D);
-        if (videoLeft && videoLeft.object3D) interactables.push(videoLeft.object3D);
-        if (videoRight && videoRight.object3D) interactables.push(videoRight.object3D);
-        if (stand && stand.object3D) interactables.push(stand.object3D);
-
-        const hits = raycaster.intersectObjects(interactables, true);
-        if (hits.length > 0) {
-          const hitObj = hits[0].object;
-          let hitEl = hitObj.el;
-          let curr = hitObj;
-          while (!hitEl && curr.parent) {
-            curr = curr.parent;
-            if (curr.el) hitEl = curr.el;
-          }
-
-          if (hitEl && hitEl.components && hitEl.components['video-monitor-screen']) {
-            hitEl.components['video-monitor-screen'].openVideo();
-            return;
-          }
-          if (hitEl && hitEl.components && hitEl.components['studio-stand-ui']) {
-            hitEl.components['studio-stand-ui'].handleClick(hits[0].uv);
-            return;
-          }
-
-          triggerNavigation();
-        }
-      });
-
-      window.addEventListener('pointermove', (e) => {
-        if (!sceneEl || !sceneEl.camera) return;
-        const canvas = sceneEl.canvas || document.querySelector('canvas');
-        if (!canvas) return;
-        const rect = canvas.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-        if (sceneEl.object3D) sceneEl.object3D.updateMatrixWorld(true);
-        raycaster.setFromCamera(pointer, sceneEl.camera);
-
-        const interactables = [];
-        const dawScreen = document.getElementById('daw-screen');
-        const dawBtn = document.getElementById('daw-screen-btn');
-        const hitbox = document.getElementById('drumpad-hitbox');
-        const videoLeft = document.getElementById('video-monitor-left');
-        const videoRight = document.getElementById('video-monitor-right');
-        const stand = document.getElementById('studio-stand');
-        if (dawScreen && dawScreen.object3D) interactables.push(dawScreen.object3D);
-        if (dawBtn && dawBtn.object3D) interactables.push(dawBtn.object3D);
-        if (hitbox && hitbox.object3D) interactables.push(hitbox.object3D);
-        if (videoLeft && videoLeft.object3D) interactables.push(videoLeft.object3D);
-        if (videoRight && videoRight.object3D) interactables.push(videoRight.object3D);
-        if (stand && stand.object3D) interactables.push(stand.object3D);
-
-        const hits = raycaster.intersectObjects(interactables, true);
-        if (hits.length > 0) {
-          document.body.style.cursor = 'pointer';
-          const hitObj = hits[0].object;
-          let hitEl = hitObj.el;
-          let curr = hitObj;
-          while (!hitEl && curr.parent) {
-            curr = curr.parent;
-            if (curr.el) hitEl = curr.el;
-          }
-          if (hitEl && hitEl.components && hitEl.components['studio-stand-ui']) {
-            hitEl.components['studio-stand-ui'].setHoveredIndex(
-              hitEl.components['studio-stand-ui'].getButtonIndexFromUV(hits[0].uv)
-            );
-          } else {
-            const standEl = document.getElementById('studio-stand');
-            if (standEl?.components?.['studio-stand-ui']) {
-              standEl.components['studio-stand-ui'].setHoveredIndex(-1);
-            }
-          }
-        } else {
-          document.body.style.cursor = 'default';
-          const standEl = document.getElementById('studio-stand');
-          if (standEl?.components?.['studio-stand-ui']) {
-            standEl.components['studio-stand-ui'].setHoveredIndex(-1);
-          }
-        }
-      }, { passive: true });
-    };
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initStudioInteractions);
-    } else {
-      initStudioInteractions();
-    }
-  </script>
 </body>
 </html>

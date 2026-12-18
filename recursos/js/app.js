@@ -1,38 +1,65 @@
 /**
  * DrumLab VR — Orquestador de Aplicación y Visor WebXR (app.js)
- * 
- * Asignatura: Realidad Virtual (Semestre 2627/1)
- * Titulación: Grado en Multimedia, Universitat Oberta de Catalunya (UOC)
+ *
+ * Asignatura: Realidad Virtual (Semestre 2627/1) — Grado en Multimedia (UOC)
  * Estudiante: Alex Fuentes (alfupe@uoc.edu)
- * 
- * Arquitectura Clean Code y Principios SOLID:
- * - Single Responsibility Principle (SRP): Cada módulo coordina un dominio aislado:
- *   1. SceneNavigationController: Alternancia de vistas 3D, ARIA y telemetría.
- *   2. ViewerActionsController: Pantalla completa y recarga de contexto WebGL.
- *   3. KeyboardBridgeController: Enrutamiento isomórfico de teclado hacia WebXR.
- *   4. UrlHistoryManager: Enlaces profundos (deep linking) y sincronización con History API.
- *   5. SpatialMessagingBridge: Comunicación postMessage con escenas virtuales hijas.
- * - High Cohesion & Loose Coupling: Componentes desacoplados con contratos explícitos.
- * - Robustez y Resiliencia: Gestión de excepciones en iframes cruzados y accesibilidad completa.
+ *
+ * Arquitectura modular (Principio de Responsabilidad Única):
+ * 1. SceneNavigationController: Alternancia de vistas 3D, accesibilidad ARIA y telemetría.
+ * 2. ViewerActionsController: Pantalla completa nativa, visor expandido (iOS) y recarga.
+ * 3. KeyboardBridgeController: Enrutamiento isomórfico de teclado hacia la Escena 2 activa.
+ * 4. UrlHistoryManager: Enlaces profundos (?escena=2) y sincronización con History API.
+ * 5. SpatialMessagingBridge: Mensajería postMessage con escenas hijas.
+ * 6. VideoModalController: Modal nativo <dialog> de YouTube con limpieza de iframe y pausa de audio.
  */
 
 'use strict';
 
-/**
- * Constantes semánticas de configuración del sistema
- */
 const SCENE_CONFIG = Object.freeze({
   STUDIO: 1,
   SEQUENCER: 2,
   PARAM_KEY: 'escena',
-  LABELS: {
+  LABELS: Object.freeze({
     1: 'ESCENA 1 · ESTUDIO DE PRODUCCIÓN',
     2: 'ESCENA 2 · SECUENCIADOR 4×4 OPERATIVO'
-  }
+  })
 });
 
+const SEQUENCER_SHORTCUT_KEYS = new Set([
+  'arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' ',
+  '1', '2', '3', '4', 'q', 'w', 'e', 'r', 'a', 's', 'd', 'f', 'z', 'x', 'c', 'v',
+  'b', 'm', 'h', '?', 'delete', 'backspace', 'escape'
+]);
+
+const YOUTUBE_VIDEO_ID_PATTERN = /^[a-zA-Z0-9_-]{11}$/;
+const FULLSCREEN_FALLBACK_DELAY_MS = 250;
+
 /**
- * Controlador de navegación y visibilidad entre las escenas WebXR
+ * Sale del modo pantalla completa nativo si el navegador lo tiene activo.
+ */
+function exitNativeFullscreen() {
+  try {
+    if (document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    } else if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen();
+    }
+  } catch (err) {
+    // Ignorar errores de transición de fullscreen en navegadores restrictivos
+  }
+}
+
+/**
+ * Detecta dispositivos iOS/iPadOS donde requestFullscreen sobre contenedores no está soportado.
+ * @returns {boolean}
+ */
+function isIOSDevice() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+/**
+ * 1. Controlador de navegación y visibilidad entre las escenas WebXR
  */
 class SceneNavigationController {
   constructor() {
@@ -42,52 +69,44 @@ class SceneNavigationController {
     this.button2 = document.getElementById('btn-scene2');
     this.frame1 = document.getElementById('frame-scene1');
     this.frame2 = document.getElementById('frame-scene2');
-    this.sceneLabel = document.getElementById('current-scene-label') || document.getElementById('status-text');
+    this.sceneLabel = document.getElementById('current-scene-label');
     this.activeScene = SCENE_CONFIG.STUDIO;
 
     this.initEventListeners();
   }
 
-  /**
-   * Vincula los escuchadores de clic nativos de la barra de control de la consola
-   */
   initEventListeners() {
-    if (this.button1) {
-      this.button1.addEventListener('click', () => this.switchScene(SCENE_CONFIG.STUDIO));
-    }
-    if (this.button2) {
-      this.button2.addEventListener('click', () => this.switchScene(SCENE_CONFIG.SEQUENCER));
-    }
+    this.button1?.addEventListener('click', () => this.switchScene(SCENE_CONFIG.STUDIO));
+    this.button2?.addEventListener('click', () => this.switchScene(SCENE_CONFIG.SEQUENCER));
 
-    // Navegación por teclado WCAG para patrón ARIA tablist (ArrowLeft / ArrowRight / Home / End)
+    // Navegación por teclado WCAG para patrón ARIA tablist
     const tabs = [this.button1, this.button2].filter(Boolean);
     tabs.forEach((tab, idx) => {
       tab.setAttribute('tabindex', idx === 0 ? '0' : '-1');
       tab.addEventListener('keydown', (event) => {
-        let targetIdx = null;
-        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-          targetIdx = (idx + 1) % tabs.length;
-        } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-          targetIdx = (idx - 1 + tabs.length) % tabs.length;
-        } else if (event.key === 'Home') {
-          targetIdx = 0;
-        } else if (event.key === 'End') {
-          targetIdx = tabs.length - 1;
-        }
-        if (targetIdx !== null) {
-          event.preventDefault();
-          const nextTab = tabs[targetIdx];
-          this.switchScene(targetIdx === 0 ? SCENE_CONFIG.STUDIO : SCENE_CONFIG.SEQUENCER);
-          nextTab.focus();
-        }
+        const targetIdx = this.resolveNextTabIndex(event.key, idx, tabs.length);
+        if (targetIdx === null) return;
+
+        event.preventDefault();
+        const targetScene = (targetIdx === 0) ? SCENE_CONFIG.STUDIO : SCENE_CONFIG.SEQUENCER;
+        this.switchScene(targetScene);
+        tabs[targetIdx].focus();
       });
     });
   }
 
+  resolveNextTabIndex(key, currentIndex, tabCount) {
+    if (key === 'ArrowRight' || key === 'ArrowDown') return (currentIndex + 1) % tabCount;
+    if (key === 'ArrowLeft' || key === 'ArrowUp') return (currentIndex - 1 + tabCount) % tabCount;
+    if (key === 'Home') return 0;
+    if (key === 'End') return tabCount - 1;
+    return null;
+  }
+
   /**
-   * Conmuta la escena activa actualizando interfaz, visibilidad CSS y accesibilidad
-   * @param {number} sceneNumber - Número de la escena a activar (1 o 2)
-   * @param {boolean} [updateHistory=true] - Si se debe persistir el cambio en la URL
+   * Conmuta la escena activa actualizando contenedores, estados ARIA, foco e historial URL.
+   * @param {number} sceneNumber
+   * @param {boolean} [updateHistory=true]
    */
   switchScene(sceneNumber, updateHistory = true) {
     if (sceneNumber !== SCENE_CONFIG.STUDIO && sceneNumber !== SCENE_CONFIG.SEQUENCER) {
@@ -97,43 +116,24 @@ class SceneNavigationController {
     this.activeScene = sceneNumber;
     const isStudio = (sceneNumber === SCENE_CONFIG.STUDIO);
 
-    // 0. Si un iframe interno (p. ej. botón VR de A-Frame) tiene el Top Layer de fullscreen, liberarlo antes de ocultar el contenedor
-    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-    if (fsEl && fsEl.tagName === 'IFRAME') {
-      try {
-        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      } catch (err) {}
+    // Si un iframe interno posee el Top Layer de fullscreen, liberarlo antes de ocultarlo
+    const fsElement = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsElement && fsElement.tagName === 'IFRAME') {
+      exitNativeFullscreen();
     }
 
-    // 1. Transición suave de contenedores sin reconstrucción del canvas WebGL (cero parpadeo)
-    if (this.container1) {
-      this.container1.classList.toggle('active', isStudio);
-    }
-    if (this.container2) {
-      this.container2.classList.toggle('active', !isStudio);
-    }
+    this.container1?.classList.toggle('active', isStudio);
+    this.container2?.classList.toggle('active', !isStudio);
 
-    // 2. Estados de accesibilidad ARIA, roving tabindex y clases activas en los botones de pestaña
-    if (this.button1) {
-      this.button1.classList.toggle('active', isStudio);
-      this.button1.setAttribute('aria-selected', isStudio ? 'true' : 'false');
-      this.button1.setAttribute('tabindex', isStudio ? '0' : '-1');
-    }
-    if (this.button2) {
-      this.button2.classList.toggle('active', !isStudio);
-      this.button2.setAttribute('aria-selected', !isStudio ? 'true' : 'false');
-      this.button2.setAttribute('tabindex', !isStudio ? '0' : '-1');
-    }
+    this.updateTabAttributes(this.button1, isStudio);
+    this.updateTabAttributes(this.button2, !isStudio);
 
-    // 3. Etiqueta de telemetría de estado en el HUD
     if (this.sceneLabel) {
       this.sceneLabel.textContent = SCENE_CONFIG.LABELS[sceneNumber] || '';
     }
 
-    // 4. Notificación al iframe activo para recalcular dimensiones de Three.js y asegurar foco
-    const activeFrame = isStudio ? this.frame1 : this.frame2;
-    if (activeFrame && activeFrame.contentWindow) {
+    const activeFrame = this.getActiveIframe();
+    if (activeFrame?.contentWindow) {
       try {
         activeFrame.contentWindow.dispatchEvent(new Event('resize'));
         activeFrame.contentWindow.focus();
@@ -142,16 +142,22 @@ class SceneNavigationController {
       }
     }
 
-    // 5. Sincronización del historial con la History API de HTML5
     if (updateHistory && window.history && typeof window.history.pushState === 'function') {
       const url = new URL(window.location.href);
-      url.searchParams.set(SCENE_CONFIG.PARAM_KEY, sceneNumber);
+      url.searchParams.set(SCENE_CONFIG.PARAM_KEY, String(sceneNumber));
       window.history.pushState({ escena: sceneNumber }, '', url);
     }
   }
 
+  updateTabAttributes(buttonEl, isSelected) {
+    if (!buttonEl) return;
+    buttonEl.classList.toggle('active', isSelected);
+    buttonEl.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    buttonEl.setAttribute('tabindex', isSelected ? '0' : '-1');
+  }
+
   /**
-   * Retorna el elemento iframe que se encuentra visible actualmente
+   * Retorna el iframe de la escena visible actualmente.
    * @returns {HTMLIFrameElement|null}
    */
   getActiveIframe() {
@@ -160,7 +166,7 @@ class SceneNavigationController {
 }
 
 /**
- * Controlador de acciones sobre el marco del visor (Pantalla completa y Recarga)
+ * 2. Controlador de acciones sobre el marco del visor (Pantalla completa y Recarga)
  */
 class ViewerActionsController {
   constructor(navigationController) {
@@ -168,20 +174,15 @@ class ViewerActionsController {
     this.viewerEl = document.querySelector('.page__viewer');
     this.btnFullscreen = document.getElementById('btn-fullscreen');
     this.btnReload = document.getElementById('btn-reload');
+    this.isExpanded = false;
+    this.exitExpandedBtn = null;
 
     this.init();
   }
 
   init() {
-    this.isExpanded = false;
-    this.exitExpandedBtn = null;
-
-    if (this.btnFullscreen) {
-      this.btnFullscreen.addEventListener('click', () => this.toggleFullscreen());
-    }
-    if (this.btnReload) {
-      this.btnReload.addEventListener('click', () => this.reloadActiveScene());
-    }
+    this.btnFullscreen?.addEventListener('click', () => this.toggleFullscreen());
+    this.btnReload?.addEventListener('click', () => this.reloadActiveScene());
 
     window.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && this.isExpanded) {
@@ -199,35 +200,27 @@ class ViewerActionsController {
   }
 
   syncFullscreenState() {
-    const active = this.isNativeFullscreen() || this.isExpanded;
-    if (this.btnFullscreen) {
-      this.btnFullscreen.setAttribute('aria-pressed', active ? 'true' : 'false');
-    }
+    const isActive = this.isNativeFullscreen() || this.isExpanded;
+    this.btnFullscreen?.setAttribute('aria-pressed', isActive ? 'true' : 'false');
 
-    ['frame-scene1', 'frame-scene2'].forEach((id) => {
-      const frame = document.getElementById(id);
-      if (!frame || !frame.contentWindow) return;
+    [this.navigation.frame1, this.navigation.frame2].forEach((frame) => {
+      if (!frame?.contentWindow) return;
       try {
-        frame.contentWindow.postMessage({ type: 'drumlab:expanded-state', expanded: active }, '*');
+        frame.contentWindow.postMessage({ type: 'drumlab:expanded-state', expanded: isActive }, '*');
         frame.contentWindow.dispatchEvent(new Event('resize'));
-      } catch (err) {}
+      } catch (err) {
+        // Ignorar errores de comunicación si el iframe aún está cargando
+      }
     });
   }
 
   /**
-   * Activa el modo pantalla completa nativo sobre el contenedor `.page__viewer`
-   * (que aloja ambas escenas 3D, evitando que un iframe individual quede atrapado
-   * en el Top Layer al cambiar de escena) o, en iOS/Safari, el Visor Expandido (100dvh).
+   * Activa el modo pantalla completa nativo sobre `.page__viewer` (que aloja ambas escenas)
+   * o recurre al Visor Expandido CSS (100dvh) en iOS/Safari o navegadores sin Fullscreen API.
    */
   toggleFullscreen() {
     if (this.isNativeFullscreen()) {
-      if (document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {});
-      } else if (document.webkitExitFullscreen) {
-        try {
-          document.webkitExitFullscreen();
-        } catch (err) {}
-      }
+      exitNativeFullscreen();
       return;
     }
 
@@ -244,38 +237,33 @@ class ViewerActionsController {
       && (targetEl.requestFullscreen || targetEl.webkitRequestFullscreen)
     );
 
-    // En iOS (iPhone) requestFullscreen no existe o falla; usamos Visor Expandido CSS 100dvh
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
-      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-    if (canNativeFullscreen && !isIOS) {
+    if (canNativeFullscreen && !isIOSDevice()) {
       const scheduleFallback = () => {
         window.setTimeout(() => {
           if (!this.isNativeFullscreen() && !this.isExpanded) {
-            this.togglePseudoFullscreen();
+            this.setExpandedMode(true);
           }
-        }, 250);
+        }, FULLSCREEN_FALLBACK_DELAY_MS);
       };
 
       if (targetEl.requestFullscreen) {
-        targetEl.requestFullscreen().catch(() => this.togglePseudoFullscreen());
+        targetEl.requestFullscreen().catch(() => this.setExpandedMode(true));
         scheduleFallback();
         return;
       }
+
       if (targetEl.webkitRequestFullscreen) {
         try {
           targetEl.webkitRequestFullscreen();
           scheduleFallback();
           return;
-        } catch (err) {}
+        } catch (err) {
+          // Continúa al fallback CSS
+        }
       }
     }
 
-    this.togglePseudoFullscreen();
-  }
-
-  togglePseudoFullscreen() {
-    this.setExpandedMode(!this.isExpanded);
+    this.setExpandedMode(true);
   }
 
   setExpandedMode(expanded) {
@@ -293,34 +281,29 @@ class ViewerActionsController {
       document.body.appendChild(this.exitExpandedBtn);
     }
 
-    if (this.exitExpandedBtn) {
-      this.exitExpandedBtn.classList.toggle('is-visible', this.isExpanded);
-    }
-
+    this.exitExpandedBtn?.classList.toggle('is-visible', this.isExpanded);
     this.syncFullscreenState();
   }
 
-  /**
-   * Recarga el contexto de la escena activa sin forzar la recarga de toda la página
-   */
   reloadActiveScene() {
     const iframe = this.navigation.getActiveIframe();
     if (!iframe) return;
 
     try {
       iframe.src = iframe.src;
-    } catch (e) {
+    } catch (err) {
       iframe.contentWindow?.location.reload();
     }
   }
 }
 
 /**
- * Enrutador isomórfico de eventos de teclado hacia el iframe del secuenciador
+ * 3. Enrutador isomórfico de eventos de teclado hacia el iframe del secuenciador
  */
 class KeyboardBridgeController {
-  constructor(navigationController) {
+  constructor(navigationController, videoModalController) {
     this.navigation = navigationController;
+    this.videoModal = videoModalController;
     this.init();
   }
 
@@ -329,32 +312,26 @@ class KeyboardBridgeController {
   }
 
   /**
-   * Filtra y reenvía pulsaciones de teclado hacia el secuenciador para permitir interacción isomórfica
-   * @param {KeyboardEvent} event 
+   * Reenvía pulsaciones de teclado al secuenciador únicamente cuando la Escena 2 está activa
+   * y no hay ningún diálogo de vídeo ni campo de texto abierto.
    */
   handleKeydown(event) {
-    if (event.target && (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA')) {
-      return;
-    }
+    if (this.navigation.activeScene !== SCENE_CONFIG.SEQUENCER) return;
+    if (this.videoModal?.isOpen()) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
 
-    // Preservar atajos del navegador con modificadores (Ctrl, Cmd, Alt)
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      return;
-    }
+    const tagName = event.target?.tagName;
+    if (tagName === 'INPUT' || tagName === 'TEXTAREA') return;
 
-    // Prevenir desplazamiento (scroll) o acciones globales no deseadas (como pantalla completa al pulsar 'f')
     const keyLower = event.key ? event.key.toLowerCase() : '';
-    const isSequencerKey = ['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(keyLower)
-      || event.code === 'Space'
-      || ['1', '2', '3', '4', 'q', 'w', 'e', 'r', 'a', 's', 'd', 'f', 'z', 'x', 'c', 'v', 'b', 'm', 'h'].includes(keyLower);
+    const isSequencerKey = (event.code === 'Space') || SEQUENCER_SHORTCUT_KEYS.has(keyLower);
+    if (!isSequencerKey) return;
 
-    if (isSequencerKey && this.navigation.activeScene === SCENE_CONFIG.SEQUENCER) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
+    event.preventDefault();
+    event.stopPropagation();
 
-    const frame2 = document.getElementById('frame-scene2');
-    if (!frame2 || !frame2.contentWindow) return;
+    const frame2 = this.navigation.frame2;
+    if (!frame2?.contentWindow) return;
 
     try {
       frame2.contentWindow.dispatchEvent(new KeyboardEvent('keydown', {
@@ -371,7 +348,7 @@ class KeyboardBridgeController {
 }
 
 /**
- * Gestor de sincronización de URL y soporte para botones Atrás/Adelante del navegador
+ * 4. Gestor de sincronización de URL y soporte para botones Atrás/Adelante del navegador
  */
 class UrlHistoryManager {
   constructor(navigationController) {
@@ -380,29 +357,29 @@ class UrlHistoryManager {
   }
 
   init() {
-    // 1. Lectura del parámetro ?escena=2 al cargar la página (Deep linking directo)
     const initialParams = new URLSearchParams(window.location.search);
-    const escenaParam = initialParams.get(SCENE_CONFIG.PARAM_KEY);
-    if (escenaParam === '2') {
+    if (initialParams.get(SCENE_CONFIG.PARAM_KEY) === String(SCENE_CONFIG.SEQUENCER)) {
       this.navigation.switchScene(SCENE_CONFIG.SEQUENCER, false);
     }
 
-    // 2. Soporte para navegación con los botones del navegador (Popstate)
     window.addEventListener('popstate', (event) => {
-      const stateScene = event.state && event.state.escena;
+      const stateScene = event.state?.escena;
       if (stateScene) {
         this.navigation.switchScene(stateScene, false);
-      } else {
-        const currentParams = new URLSearchParams(window.location.search);
-        const sceneNum = currentParams.get(SCENE_CONFIG.PARAM_KEY) === '2' ? 2 : 1;
-        this.navigation.switchScene(sceneNum, false);
+        return;
       }
+
+      const currentParams = new URLSearchParams(window.location.search);
+      const sceneNum = (currentParams.get(SCENE_CONFIG.PARAM_KEY) === String(SCENE_CONFIG.SEQUENCER))
+        ? SCENE_CONFIG.SEQUENCER
+        : SCENE_CONFIG.STUDIO;
+      this.navigation.switchScene(sceneNum, false);
     });
   }
 }
 
 /**
- * Puente de mensajería (postMessage) para la navegación espacial 3D iniciada desde WebGL
+ * 5. Puente de mensajería (postMessage) para la navegación espacial iniciada desde WebGL
  */
 class SpatialMessagingBridge {
   constructor(navigationController, viewerActionsController = null) {
@@ -414,19 +391,18 @@ class SpatialMessagingBridge {
   init() {
     window.addEventListener('message', (event) => {
       if (!event.data || typeof event.data !== 'object') return;
+
       if (event.data.action === 'cambiarEscena') {
-        const sceneNum = Number(event.data.escena);
-        this.navigation.switchScene(sceneNum, true);
-      } else if (event.data.action === 'toggleFullscreen' && this.viewer) {
-        this.viewer.toggleFullscreen();
+        this.navigation.switchScene(Number(event.data.escena), true);
+      } else if (event.data.action === 'toggleFullscreen') {
+        this.viewer?.toggleFullscreen();
       }
     });
   }
 }
 
 /**
- * Controlador del modal dialog HTML5 nativo para la reproducción de vídeos oficiales
- * Cumple con directrices modernas: showModal(), light-dismiss, overscroll containment y limpieza de iframe
+ * 6. Controlador del modal dialog HTML5 nativo para vídeos oficiales de YouTube
  */
 class VideoModalController {
   constructor(navigationController) {
@@ -442,64 +418,58 @@ class VideoModalController {
   init() {
     if (!this.dialog) return;
 
-    // 1. Escuchar eventos postMessage de DrumLab
     window.addEventListener('message', (event) => {
-      if (!event.data || typeof event.data !== 'object') return;
-      if (event.data.type === 'drumlab:open-video') {
+      if (event.data?.type === 'drumlab:open-video') {
         this.openVideo(event.data.videoId, event.data.title);
       }
     });
 
-    // 2. Botón de cierre accesible
-    if (this.btnClose) {
-      this.btnClose.addEventListener('click', () => this.closeVideo());
-    }
+    this.btnClose?.addEventListener('click', () => this.closeVideo());
+    this.dialog.addEventListener('close', () => this.cleanupIframe());
+    this.dialog.addEventListener('cancel', () => this.cleanupIframe());
 
-    // 3. Limpieza inmediata de src al cerrar o cancelar el dialog (Esc, clic fuera o programmatic)
-    this.dialog.addEventListener('close', () => {
-      this.cleanupIframe();
-    });
-    this.dialog.addEventListener('cancel', () => {
-      this.cleanupIframe();
-    });
-
-    // 4. Fallback de light-dismiss si closedBy no está en el prototipo
+    // Fallback de cierre al hacer clic en el fondo (light-dismiss) si el navegador no soporta closedby
     if (!('closedBy' in HTMLDialogElement.prototype)) {
       this.dialog.addEventListener('click', (event) => {
         if (event.target !== this.dialog) return;
         const rect = this.dialog.getBoundingClientRect();
-        const isDialogContent = (
+        const clickedInside = (
           rect.top <= event.clientY &&
           event.clientY <= rect.top + rect.height &&
           rect.left <= event.clientX &&
           event.clientX <= rect.left + rect.width
         );
-        if (!isDialogContent) {
+        if (!clickedInside) {
           this.closeVideo();
         }
       });
     }
   }
 
+  isOpen() {
+    return Boolean(this.dialog?.open);
+  }
+
   openVideo(videoId, title) {
     if (!this.dialog || !this.iframe) return;
+    if (typeof videoId !== 'string' || !YOUTUBE_VIDEO_ID_PATTERN.test(videoId)) {
+      console.warn('[DrumLab] Identificador de vídeo YouTube no válido:', videoId);
+      return;
+    }
 
-    // Pausar audio del secuenciador si estuviera activo
     this.pauseSequencerPlayback();
-
-    // Salir del modo WebXR si estuviera inmerso
     this.exitWebXR();
 
     if (this.titleEl && title) {
       this.titleEl.textContent = title;
     }
 
-    // Embed accesible con autoplay controlado
-    const embedUrl = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&modestbranding=1`;
-    this.iframe.src = embedUrl;
+    this.iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&rel=0&modestbranding=1`;
 
     if (typeof this.dialog.showModal === 'function') {
-      this.dialog.showModal();
+      if (!this.dialog.open) {
+        this.dialog.showModal();
+      }
     } else {
       this.dialog.setAttribute('open', '');
     }
@@ -509,25 +479,28 @@ class VideoModalController {
     if (!this.dialog) return;
     this.cleanupIframe();
     if (typeof this.dialog.close === 'function') {
-      this.dialog.close();
+      if (this.dialog.open) {
+        this.dialog.close();
+      }
     } else {
       this.dialog.removeAttribute('open');
     }
   }
 
   cleanupIframe() {
-    if (this.iframe) {
-      this.iframe.src = 'about:blank';
-      this.iframe.removeAttribute('src');
-    }
+    if (!this.iframe) return;
+    this.iframe.src = 'about:blank';
+    this.iframe.removeAttribute('src');
   }
 
   pauseSequencerPlayback() {
-    const frame2 = document.getElementById('frame-scene2');
-    if (!frame2 || !frame2.contentWindow) return;
+    const frame2 = this.navigation.frame2;
+    if (!frame2?.contentWindow) return;
     try {
       frame2.contentWindow.postMessage({ action: 'stopPlayback' }, '*');
-    } catch (e) {}
+    } catch (err) {
+      // Ignorar si el iframe no está accesible
+    }
   }
 
   exitWebXR() {
@@ -537,7 +510,9 @@ class VideoModalController {
       if (sceneEl && sceneEl.is('vr-mode') && typeof sceneEl.exitVR === 'function') {
         sceneEl.exitVR();
       }
-    } catch (e) {}
+    } catch (err) {
+      // Ignorar si el contexto XR no está activo
+    }
   }
 }
 
@@ -548,37 +523,22 @@ class DrumLabApp {
   constructor() {
     this.navigation = new SceneNavigationController();
     this.viewer = new ViewerActionsController(this.navigation);
-    this.keyboard = new KeyboardBridgeController(this.navigation);
+    this.videoModal = new VideoModalController(this.navigation);
+    this.keyboard = new KeyboardBridgeController(this.navigation, this.videoModal);
     this.urlHistory = new UrlHistoryManager(this.navigation);
     this.messaging = new SpatialMessagingBridge(this.navigation, this.viewer);
-    this.videoModal = new VideoModalController(this.navigation);
-
-    // Enlace directo del botón "Probar Secuenciador" en la barra de acciones
-    const btnActionSeq = document.getElementById('btn-action-sequencer');
-    if (btnActionSeq) {
-      btnActionSeq.addEventListener('click', () => {
-        this.navigation.switchScene(SCENE_CONFIG.SEQUENCER, true);
-      });
-    }
   }
 
-  /**
-   * API pública para cambiar de escena desde elementos de marcado o scripts externos
-   * @param {number} num - Número de escena (1 o 2)
-   * @param {boolean} [updateUrl=true] - Si se debe actualizar el historial URL
-   */
-  cambiarEscena(num, updateUrl = true) {
-    this.navigation.switchScene(num, updateUrl);
+  cambiarEscena(sceneNumber, updateUrl = true) {
+    this.navigation.switchScene(sceneNumber, updateUrl);
   }
 }
 
-// Inicialización controlada tras la carga del DOM
 let appInstance = null;
 function initApp() {
   if (appInstance) return;
   appInstance = new DrumLabApp();
 
-  // Exposición en el espacio global para compatibilidad isomórfica y marcos hijos
   window.DrumLabApp = appInstance;
   window.cambiarEscena = (num, updateUrl = true) => appInstance.cambiarEscena(num, updateUrl);
 }
